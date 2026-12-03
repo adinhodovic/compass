@@ -444,6 +444,30 @@ services:
 	}
 }
 
+func TestLoadRejectsMalformedBcryptHash(t *testing.T) {
+	path := writeConfig(t, `
+organization:
+  name: Compass
+auth:
+  basic:
+    users:
+      - name: admin
+        password_hash: admin:not-a-hash
+services:
+  sources:
+    - type: static
+      name: manual
+      services:
+        - name: Grafana
+          url: https://grafana.local
+`)
+
+	_, err := Load(path)
+	if err == nil || !strings.Contains(err.Error(), "not a bcrypt hash") {
+		t.Fatalf("expected malformed hash error, got %v", err)
+	}
+}
+
 func TestLoadExpandsBracedEnvironmentOnly(t *testing.T) {
 	t.Setenv("COMPASS_TEST_URL", "https://grafana.local")
 	path := writeConfig(t, `

@@ -14,6 +14,7 @@ import (
 
 	"github.com/adinhodovic/compass/internal/compass"
 	"go.yaml.in/yaml/v3"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type Config struct {
@@ -631,6 +632,14 @@ func validate(cfg *Config) error {
 				"auth.basic.users[%d] (%s): password_hash is required",
 				i,
 				user.Name,
+			)
+		}
+		if _, err := bcrypt.Cost([]byte(user.PasswordHash)); err != nil {
+			return fmt.Errorf(
+				"auth.basic.users[%d] (%s): password_hash is not a bcrypt hash: %w",
+				i,
+				user.Name,
+				err,
 			)
 		}
 	}

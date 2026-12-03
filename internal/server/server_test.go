@@ -1176,3 +1176,48 @@ func TestFooterShowsVersionAndLinks(t *testing.T) {
 		}
 	}
 }
+
+func TestNewWarnsWhenGroupChecksTrustAnyCaller(t *testing.T) {
+	gated := []config.SourceConfig{{
+		Type:   compass.SourceTypeStatic,
+		Name:   "private",
+		Access: config.SourceAccessConfig{RequiredGroups: []string{"finance"}},
+	}}
+	tests := []struct {
+		name string
+		cfg  config.Config
+		want bool
+	}{
+		{
+			"open mode with source access",
+			config.Config{Services: config.ServicesConfig{Sources: gated}},
+			true,
+		},
+		{
+			"open mode with debug groups",
+			config.Config{Debug: config.DebugConfig{RequiredGroups: []string{"admins"}}},
+			true,
+		},
+		{"trusted proxies set", config.Config{
+			Auth:     config.AuthConfig{TrustedProxies: []string{"10.0.0.0/8"}},
+			Services: config.ServicesConfig{Sources: gated},
+		}, false},
+		{"required mode", config.Config{
+			Auth:     config.AuthConfig{Required: true},
+			Services: config.ServicesConfig{Sources: gated},
+		}, false},
+		{"no group checks", config.Config{}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			New(tt.cfg, staticProvider{}, slog.New(slog.NewTextHandler(&buf, nil)))
+			if got := strings.Contains(
+				buf.String(),
+				"source access or debug required_groups",
+			); got != tt.want {
+				t.Fatalf("warning logged = %v, want %v; logs: %s", got, tt.want, buf.String())
+			}
+		})
+	}
+}

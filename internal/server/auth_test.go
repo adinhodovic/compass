@@ -301,3 +301,61 @@ func TestAuthMiddlewareExemptsProbeAndScrapePaths(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthMiddlewareBasicAuthOverwritesSpoofedIdentityHeaders(t *testing.T) {
+	hash, err := bcrypt.GenerateFromPassword([]byte("pw"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatalf("hash: %v", err)
+	}
+	users := []config.BasicAuthUser{
+		{Name: "viewer", PasswordHash: string(hash)},
+		{Name: "admin", PasswordHash: string(hash), Groups: []string{"admins"}},
+	}
+	base := config.AuthConfig{
+		UserHeader:   "X-Forwarded-User",
+		EmailHeader:  "X-Forwarded-Email",
+		GroupsHeader: "X-Forwarded-Groups",
+		Basic:        config.BasicAuthConfig{Users: users},
+	}
+	required := base
+	required.Required = true
+	required.RequiredGroups = []string{"infra-team"}
+
+	tests := []struct {
+		name       string
+		cfg        config.AuthConfig
+		user       string
+		wantCode   int
+		wantGroups string
+	}{
+		{"optional groupless user", base, "viewer", http.StatusOK, ""},
+		{"optional grouped user", base, "admin", http.StatusOK, "admins"},
+		{"required groups gate groupless user", required, "viewer", http.StatusForbidden, ""},
+		{"required groups gate grouped user", required, "admin", http.StatusForbidden, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotGroups, gotEmail string
+			check := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				gotGroups = r.Header.Get("X-Forwarded-Groups")
+				gotEmail = r.Header.Get("X-Forwarded-Email")
+			})
+			mw := testAuthMiddleware(t, check, tt.cfg)
+			req := httptest.NewRequest("GET", "/", nil)
+			req.SetBasicAuth(tt.user, "pw")
+			req.Header.Set("X-Forwarded-Groups", "infra-team")
+			req.Header.Set("X-Forwarded-Email", "spoofed@example.com")
+			rec := httptest.NewRecorder()
+			mw.ServeHTTP(rec, req)
+			if rec.Code != tt.wantCode {
+				t.Fatalf("expected %d, got %d", tt.wantCode, rec.Code)
+			}
+			if gotGroups != tt.wantGroups {
+				t.Fatalf("expected groups %q, got %q", tt.wantGroups, gotGroups)
+			}
+			if gotEmail != "" {
+				t.Fatalf("expected spoofed email removed, got %q", gotEmail)
+			}
+		})
+	}
+}

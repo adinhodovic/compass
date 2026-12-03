@@ -33,14 +33,6 @@ func authModeName(cfg config.AuthConfig) string {
 	}
 }
 
-// dummyBcryptHash is a never-matching bcrypt hash used by verifyBasic to
-// keep the wall-clock time of "unknown user" indistinguishable from
-// "user exists but wrong password". The plaintext was a one-shot random
-// string; nothing in the project stores or compares against it.
-var dummyBcryptHash = []byte(
-	"$2a$10$abcdefghijklmnopqrstuOCm/CPiP3xL0NSqSpiSb1bQDXn3T6BBO",
-)
-
 // authMiddleware wraps the mux with the configured auth surface. Four
 // modes (see config.AuthConfig):
 //
@@ -145,8 +137,14 @@ func authenticateBasicRequest(r *http.Request, cfg config.AuthConfig) (*http.Req
 	}
 	// Make the authenticated identity visible to downstream handlers via the
 	// same header the forward-auth path uses, so userFrom() has one code path.
+	// Every identity header is overwritten or removed: a client-supplied
+	// groups or email header must never survive alongside a basic login.
 	r.Header.Set(cfg.UserHeader, user)
+	if cfg.EmailHeader != "" {
+		r.Header.Del(cfg.EmailHeader)
+	}
 	if cfg.GroupsHeader != "" {
+		r.Header.Del(cfg.GroupsHeader)
 		if groups := groupsForBasicUser(cfg.Basic.Users, user); len(groups) > 0 {
 			r.Header.Set(cfg.GroupsHeader, strings.Join(groups, ","))
 		}
@@ -221,19 +219,16 @@ func isAuthExempt(path string) bool {
 		path == "/health" || path == "/metrics" || path == "/manifest.webmanifest"
 }
 
-// verifyBasic checks every configured user even when the supplied username
-// matches none, so the wall-clock time of "unknown user" is
+// verifyBasic runs bcrypt against every configured user's own hash whatever
+// username was supplied, so the wall-clock time of "unknown user" is
 // indistinguishable from "user exists but wrong password" — i.e. an attacker
 // can't enumerate usernames via response timing.
 func verifyBasic(users []config.BasicAuthUser, name, pass string) bool {
 	matched := false
 	for _, u := range users {
-		hash := []byte(u.PasswordHash)
-		if subtle.ConstantTimeCompare([]byte(u.Name), []byte(name)) != 1 {
-			hash = dummyBcryptHash
-		}
-		if bcrypt.CompareHashAndPassword(hash, []byte(pass)) == nil &&
-			subtle.ConstantTimeCompare([]byte(u.Name), []byte(name)) == 1 {
+		passOK := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(pass)) == nil
+		nameOK := subtle.ConstantTimeCompare([]byte(u.Name), []byte(name)) == 1
+		if passOK && nameOK {
 			matched = true
 		}
 	}
