@@ -167,6 +167,15 @@ func New(
 		// the config skipped validation, so a hard failure is appropriate.
 		panic(fmt.Sprintf("auth.trusted_proxies: %v", err))
 	}
+	// Required mode is covered elsewhere: basic auth rejects anonymous callers
+	// and overwrites identity headers, and forward auth warns in authMiddleware.
+	groupGated := len(sourceAccessGroups(cfg.Services.Sources)) > 0 ||
+		len(cfg.Debug.RequiredGroups) > 0
+	if groupGated && !cfg.Auth.Required && len(cfg.Auth.TrustedProxies) == 0 {
+		logger.Warn(
+			"source access or debug required_groups is set without auth.trusted_proxies; any caller can send the groups header and pass those checks if Compass is reachable directly",
+		)
+	}
 	org := resolveOrganization(cfg.Organization)
 	devMode := strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "dev")
 	s := Server{

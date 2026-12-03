@@ -216,9 +216,12 @@ false and configure source access rules under `services.sources[].access`.
 Authenticated users can be recognized by optional Basic auth or by a
 trusted forward-auth proxy that injects the configured user and groups
 headers. If Compass is reachable directly, set `auth.trusted_proxies` so
-only the proxy's identity headers are believed. The binary logs a startup
-warning when `required: true` is paired with an empty list, since spoofed
-`X-Forwarded-User` headers would otherwise be trusted.
+only the proxy's identity headers are believed, and make sure the proxy
+strips client-supplied identity headers on every route, including public
+ones. The binary logs a startup warning when `required: true`, source
+access rules, or `debug.required_groups` are paired with an empty list,
+since spoofed `X-Forwarded-User` / `X-Forwarded-Groups` headers would
+otherwise be trusted.
 
 Basic-auth logout is best-effort because browsers cache Basic credentials.
 Compass exposes `/logout` and shows a Logout link for Basic-auth users, but
