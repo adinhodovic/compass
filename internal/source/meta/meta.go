@@ -1,7 +1,9 @@
 package meta
 
 import (
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -270,4 +272,41 @@ func LinksFromAnnotations(annotations map[string]string) []compass.Link {
 	}
 
 	return links
+}
+
+// RedactURLError strips userinfo and the query string from the URL inside a
+// *url.Error so endpoint credentials (basic-auth passwords, ?apikey=) never
+// reach logs or the debug page. Other errors pass through unchanged.
+func RedactURLError(err error) error {
+	var ue *url.Error
+	if !errors.As(err, &ue) {
+		return err
+	}
+	if u, parseErr := url.Parse(ue.URL); parseErr == nil {
+		u.User = nil
+		u.RawQuery = ""
+		u.Fragment = ""
+		ue.URL = u.String()
+	} else {
+		ue.URL = "<redacted>"
+	}
+	return err
+}
+
+// SameOriginRedirect is an http.Client CheckRedirect policy. Go strips only
+// Authorization and Cookie on cross-host redirects, so custom credential
+// headers (X-Api-Key, ...) would follow a redirect to any host. Refuse
+// redirects that change host or downgrade https to http.
+func SameOriginRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	prev := via[len(via)-1].URL
+	if req.URL.Host != prev.Host {
+		return fmt.Errorf("refusing redirect to a different host %q", req.URL.Host)
+	}
+	if prev.Scheme == "https" && req.URL.Scheme != "https" {
+		return errors.New("refusing redirect from https to http")
+	}
+	return nil
 }

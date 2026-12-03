@@ -68,13 +68,13 @@ func (a Source) Load(ctx context.Context) ([]compass.Service, error) {
 	}
 	resp, err := a.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("source %s: request %s: %w", a.name, a.endpoint, err)
+		return nil, fmt.Errorf("source %s: request: %w", a.name, meta.RedactURLError(err))
 	}
 	defer func() {
 		_ = resp.Body.Close()
 	}()
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return nil, fmt.Errorf("source %s: status %d from %s", a.name, resp.StatusCode, a.endpoint)
+		return nil, fmt.Errorf("source %s: request: status %d", a.name, resp.StatusCode)
 	}
 
 	payload, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))

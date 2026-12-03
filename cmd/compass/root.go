@@ -17,6 +17,7 @@ import (
 	"github.com/adinhodovic/compass/internal/registry"
 	"github.com/adinhodovic/compass/internal/server"
 	"github.com/adinhodovic/compass/internal/source"
+	"github.com/adinhodovic/compass/internal/source/meta"
 	"github.com/adinhodovic/compass/internal/status"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -113,8 +114,12 @@ func runCompass(cmd *cobra.Command, args []string) error {
 
 	// Don't share http.DefaultClient — other libraries can mutate it. Cap
 	// individual requests at 30s as belt-and-suspenders alongside the
-	// registry's per-refresh ctx timeout.
-	httpClient := &http.Client{Timeout: 30 * time.Second}
+	// registry's per-refresh ctx timeout. Redirects stay on the configured
+	// host so custom credential headers can't be forwarded elsewhere.
+	httpClient := &http.Client{
+		Timeout:       30 * time.Second,
+		CheckRedirect: meta.SameOriginRedirect,
+	}
 	entries, err := source.BuildSources(cfg, httpClient)
 	if err != nil {
 		return fmt.Errorf("failed to build sources: %w", err)

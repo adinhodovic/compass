@@ -393,7 +393,7 @@ status:
 | `url`      | Required. The Prometheus or Gatus server, or the JSON endpoint. |
 | `name`     | Shown in tooltips and `/debug`. Defaults to `type`; must be unique. |
 | `interval` | Time between fetches. Default `30s`. |
-| `headers`  | Request headers. |
+| `headers`  | Request headers. Redirects are followed only on the same host, so these never reach another server. |
 | `query`    | `prometheus` only. Instant query; default `probe_success`. |
 | `items`    | gjson path to the array of checks. Empty means the response root. |
 | `service`  | gjson path, within a check, to the service's URL, host, or name. |

@@ -145,3 +145,35 @@ func TestAPILoadUsesGJSONPaths(t *testing.T) {
 		t.Fatalf("unexpected tags: %#v", services[0].Tags)
 	}
 }
+
+func TestAPILoadErrorsRedactEndpointCredentials(t *testing.T) {
+	failing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer failing.Close()
+	unreachable := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	unreachableURL := unreachable.URL
+	unreachable.Close()
+
+	for name, base := range map[string]string{"status error": failing.URL, "request error": unreachableURL} {
+		t.Run(name, func(t *testing.T) {
+			endpoint := strings.Replace(base, "://", "://user:hunter2@", 1) + "/items?apikey=SECRET"
+			src := New(config.SourceConfig{
+				Name:     "custom",
+				Endpoint: endpoint,
+				Mapping: config.MappingConfig{
+					Fields: map[string]string{"name": "name", "url": "url"},
+				},
+			}, &http.Client{})
+			_, err := src.Load(context.Background())
+			if err == nil {
+				t.Fatal("expected error")
+			}
+			for _, secret := range []string{"hunter2", "SECRET"} {
+				if strings.Contains(err.Error(), secret) {
+					t.Fatalf("expected %q redacted, got %q", secret, err)
+				}
+			}
+		})
+	}
+}
