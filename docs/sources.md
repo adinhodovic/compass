@@ -767,7 +767,8 @@ keys. The mapping language supports:
 - Top-level array (`items_path: ""`, `items_mode: array`, the default).
 - Top-level map of objects (`items_mode: values`).
 - A `url_scheme:` to prefix URLs returned without one.
-- Headers via `headers:` for bearer tokens / API keys.
+- Headers via `headers:` for bearer tokens / API keys. Redirects are followed
+  only on the same host, so these headers never reach another server.
 
 The pattern across all of these is the same: encode the canonical URL in
 metadata at the source side, and let the API mapping read it. Compass

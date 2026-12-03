@@ -76,7 +76,7 @@ func (p *Provider) Fetch(ctx context.Context) ([]Check, error) {
 	}
 	resp, err := p.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("status %s: request: %w", p.name, err)
+		return nil, fmt.Errorf("status %s: request: %w", p.name, meta.RedactURLError(err))
 	}
 	defer func() {
 		_ = resp.Body.Close()
