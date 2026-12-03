@@ -10,6 +10,6 @@ from the surrounding markdown page.
 <article class="not-prose card bg-base-100 shadow-sm border border-base-300 my-4">
   <div class="card-body p-4 gap-3">
     <p class="card-title">{{ .Title }}</p>
-    <iframe class="grafana-panel w-full h-64 sm:h-80 rounded-md border border-base-300" title="{{ .Title }}" src="{{ .URL }}"></iframe>
+    <iframe class="grafana-panel w-full h-64 sm:h-80 rounded-md border border-base-300" title="{{ .Title }}" src="{{ .URL }}" sandbox="allow-scripts allow-same-origin allow-popups" referrerpolicy="no-referrer"></iframe>
   </div>
 </article>

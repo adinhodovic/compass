@@ -340,6 +340,8 @@ func TestPanelShortcodeExpansion(t *testing.T) {
 		`class="grafana-panel`,
 		`title="Cluster CPU"`,
 		`src="https://grafana.local/d-solo/cluster/cpu?panelId=1"`,
+		`sandbox="allow-scripts allow-same-origin allow-popups"`,
+		`referrerpolicy="no-referrer"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("expected panel shortcode output to contain %q, got %q", want, html)

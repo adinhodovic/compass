@@ -1221,3 +1221,12 @@ func TestNewWarnsWhenGroupChecksTrustAnyCaller(t *testing.T) {
 		})
 	}
 }
+
+func TestResponsesSetNoSniff(t *testing.T) {
+	handler := New(config.Config{}, staticProvider{}, discardLogger())
+	resp := httptest.NewRecorder()
+	handler.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if got := resp.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("expected nosniff, got %q", got)
+	}
+}

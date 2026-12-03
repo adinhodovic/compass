@@ -217,7 +217,7 @@
                       x-on:click="copy($el.dataset.copy)" aria-label="Copy markdown shortcode">{{icon "lucide:braces"}}<span class="hidden sm:inline">Embed</span></button>
             </div>
           </div>
-          <iframe class="grafana-panel h-72 w-full rounded-md border border-base-300 sm:h-80" title="{{.Title}}" src="{{.URL}}"></iframe>
+          <iframe class="grafana-panel h-72 w-full rounded-md border border-base-300 sm:h-80" title="{{.Title}}" src="{{.URL}}" sandbox="allow-scripts allow-same-origin allow-popups" referrerpolicy="no-referrer"></iframe>
         </div>
       </article>
       {{end}}

@@ -189,3 +189,16 @@ func NormalizeRoute(path string) string {
 		return "other"
 	}
 }
+
+// NormalizeMethod maps the request method onto a fixed set. net/http accepts
+// any token as a method, so labelling the raw value would let unauthenticated
+// clients mint unbounded series.
+func NormalizeMethod(method string) string {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut,
+		http.MethodPatch, http.MethodDelete, http.MethodOptions:
+		return method
+	default:
+		return "other"
+	}
+}

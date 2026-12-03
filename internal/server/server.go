@@ -232,8 +232,14 @@ func New(
 	}
 	mux.Handle("/metrics", metrics.Handler())
 
+	handler := authMiddleware(mux, cfg.Auth, matchers, logger)
 	return loggingMiddleware(
-		metricsMiddleware(authMiddleware(mux, cfg.Auth, matchers, logger)),
+		metricsMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// /assets serves operator files; never let a browser sniff them
+			// into HTML or script.
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			handler.ServeHTTP(w, r)
+		})),
 		logger,
 	)
 }
@@ -298,7 +304,8 @@ func metricsMiddleware(next http.Handler) http.Handler {
 		rec := &loggingResponseWriter{ResponseWriter: w, status: http.StatusOK}
 		start := time.Now()
 		next.ServeHTTP(rec, r)
-		metrics.HTTPRequests.WithLabelValues(route, r.Method, http.StatusText(rec.status)).Inc()
+		metrics.HTTPRequests.WithLabelValues(route, metrics.NormalizeMethod(r.Method), http.StatusText(rec.status)).
+			Inc()
 		metrics.HTTPDuration.WithLabelValues(route).Observe(time.Since(start).Seconds())
 	})
 }

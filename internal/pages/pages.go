@@ -85,10 +85,10 @@ func NewLoader(dir string) *Loader {
 			AllowAttrs("icon", "width", "height", "aria-hidden").
 			OnElements("iconify-icon").
 			// Iframes for embedded Grafana panels via {{< panel … >}}.
-			// URL is escaped at render time and pulled from a curated
-			// catalog/source — not arbitrary user input.
+			// Panel URLs can come from source labels/annotations, so the
+			// panel template sandboxes the frame and drops the referrer.
 			AllowElements("iframe").
-			AllowAttrs("src", "title", "loading", "allow", "sandbox").
+			AllowAttrs("src", "title", "loading", "allow", "sandbox", "referrerpolicy").
 			OnElements("iframe"),
 		markdown: newMarkdown(),
 	}
