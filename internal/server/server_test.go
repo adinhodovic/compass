@@ -1230,3 +1230,73 @@ func TestResponsesSetNoSniff(t *testing.T) {
 		t.Fatalf("expected nosniff, got %q", got)
 	}
 }
+
+func TestDebugHidesRestrictedSourcesWithoutDebugGroups(t *testing.T) {
+	handler := New(config.Config{
+		Auth: config.AuthConfig{GroupsHeader: "X-Forwarded-Groups"},
+		Services: config.ServicesConfig{Sources: []config.SourceConfig{{
+			Type:   compass.SourceTypeStatic,
+			Name:   "private",
+			Access: config.SourceAccessConfig{RequiredGroups: []string{"finance"}},
+		}}},
+	}, debugProvider{
+		services: []compass.Service{
+			{
+				ID:         "payroll",
+				Name:       "Payroll",
+				Source:     "private",
+				SourceType: compass.SourceTypeStatic,
+			},
+			{ID: "wiki", Name: "Wiki", Source: "public", SourceType: compass.SourceTypeStatic},
+		},
+		statuses: []registry.SourceStatus{
+			{Name: "private", Type: compass.SourceTypeStatic, Error: "dial payroll-db.internal"},
+			{Name: "public", Type: compass.SourceTypeStatic},
+		},
+		dropped: []registry.DroppedService{
+			{ID: "ledger", Name: "Ledger", Source: "private", SourceType: compass.SourceTypeStatic},
+		},
+	}, discardLogger())
+
+	tests := []struct {
+		name    string
+		groups  string
+		want    []string
+		notWant []string
+	}{
+		{
+			name:    "anonymous",
+			want:    []string{"Wiki"},
+			notWant: []string{"Payroll", "Ledger", "payroll-db.internal", "finance"},
+		},
+		{
+			name:   "member of source group",
+			groups: "finance",
+			want:   []string{"Wiki", "Payroll", "Ledger", "payroll-db.internal"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/debug", nil)
+			if tt.groups != "" {
+				req.Header.Set("X-Forwarded-Groups", tt.groups)
+			}
+			resp := httptest.NewRecorder()
+			handler.ServeHTTP(resp, req)
+			if resp.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d", resp.Code)
+			}
+			body := resp.Body.String()
+			for _, want := range tt.want {
+				if !strings.Contains(body, want) {
+					t.Errorf("expected debug page to contain %q", want)
+				}
+			}
+			for _, notWant := range tt.notWant {
+				if strings.Contains(body, notWant) {
+					t.Errorf("expected debug page to hide %q", notWant)
+				}
+			}
+		})
+	}
+}

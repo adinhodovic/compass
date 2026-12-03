@@ -242,10 +242,11 @@ hidden from the rendered navbar. Useful when Compass runs in `auth:
 open` mode and you'd rather not expose the source inventory at all.
 
 Set `debug.required_groups` to keep `/debug` enabled but visible only to
-users in at least one listed group. When unset, any user who can access
-Compass can access `/debug`. Users allowed onto `/debug` see the full
-source inventory, including sources hidden from their normal dashboard
-view by `services.sources[].access`.
+users in at least one listed group. Those users see the full source
+inventory, including sources hidden from their normal dashboard view by
+`services.sources[].access`. When unset, any user who can access Compass
+can access `/debug`, but its rows follow the same source access rules as
+the dashboard.
 
 ## Header and footer links
 

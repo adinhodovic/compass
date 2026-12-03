@@ -563,13 +563,36 @@ func (s Server) debug(w http.ResponseWriter, r *http.Request) {
 	dropped := s.provider.DroppedServices()
 	explanations := s.provider.DiscoveryExplanations()
 	statuses := s.provider.SourceStatuses()
+	accessGroups := s.sourceAccess
+	// Without debug.required_groups the page is open to every viewer, so it
+	// must not reveal sources their dashboard hides. Members of the debug
+	// groups are operators and see the full inventory.
+	if len(s.debugGroups) == 0 && len(s.sourceAccess) > 0 {
+		user := s.userFrom(r)
+		visible := func(sourceID string) bool { return s.sourceVisibleTo(sourceID, user) }
+		base.Services = lo.Filter(base.Services, func(svc compass.Service, _ int) bool {
+			return visible(svc.SourceID())
+		})
+		dropped = lo.Filter(dropped, func(d registry.DroppedService, _ int) bool {
+			return visible(d.SourceID())
+		})
+		explanations = lo.Filter(explanations, func(e registry.ServiceExplanation, _ int) bool {
+			return visible(e.SourceType + "/" + e.Source)
+		})
+		statuses = lo.Filter(statuses, func(st registry.SourceStatus, _ int) bool {
+			return visible(st.ID())
+		})
+		accessGroups = lo.PickBy(accessGroups, func(id string, _ []string) bool {
+			return visible(id)
+		})
+	}
 	base.HasSourceErrors = sourceStatusesHaveErrors(statuses)
 	s.render(w, "debug", debugData{
 		Base:            base,
 		Statuses:        statuses,
 		Groups:          registry.Group(base.Services, compass.GroupBySource),
 		Explanations:    explanationMap(explanations),
-		AccessGroups:    s.sourceAccess,
+		AccessGroups:    accessGroups,
 		Dropped:         dropped,
 		DroppedGroups:   groupDroppedServices(dropped),
 		StatusProviders: s.provider.StatusProviders(),
