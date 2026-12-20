@@ -101,3 +101,45 @@ func TestHomeSourceBadge(t *testing.T) {
 		t.Error("expected source badges to be hidden when grouped by source")
 	}
 }
+
+func TestSourceTypeIconSizedWithoutTailwind(t *testing.T) {
+	for _, sourceType := range []string{"kubernetes", "static"} {
+		got := string(sourceTypeIcon(sourceType))
+		if !strings.Contains(got, "1em") {
+			t.Errorf("sourceTypeIcon(%q) = %q, want an inline 1em size", sourceType, got)
+		}
+	}
+}
+
+func TestHomeSourceGroupHeaderUsesIconAndName(t *testing.T) {
+	provider := staticProvider{{
+		ID:         "cluster-grafana",
+		Name:       "Grafana",
+		URL:        "https://grafana.local",
+		Source:     "cluster",
+		SourceType: "kubernetes",
+	}}
+	handler := New(config.Config{}, provider, discardLogger())
+	resp := httptest.NewRecorder()
+	handler.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, "/?group=source", nil))
+	body := resp.Body.String()
+	if !strings.Contains(body, `<p class="text-base font-semibold truncate">Cluster</p>`) {
+		t.Error("expected the source group header to show the short source name")
+	}
+	if strings.Contains(body, "Kubernetes · Cluster</p>") {
+		t.Error("expected the source group header to drop the type prefix")
+	}
+	if !strings.Contains(body, "kubernetes.svg") {
+		t.Error("expected the source group header to show the type icon")
+	}
+}
+
+func TestManifestLinkSendsCredentials(t *testing.T) {
+	handler := New(config.Config{}, staticProvider{}, discardLogger())
+	resp := httptest.NewRecorder()
+	handler.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, "/", nil))
+	want := `<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">`
+	if !strings.Contains(resp.Body.String(), want) {
+		t.Fatalf("expected layout to contain %q", want)
+	}
+}

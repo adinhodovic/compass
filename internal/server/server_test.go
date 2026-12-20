@@ -669,8 +669,8 @@ func TestGroupLabelUsesTagWhenGroupedByTags(t *testing.T) {
 		"cluster",
 		compass.GroupBySource,
 		services,
-	); got != "Kubernetes · Cluster" {
-		t.Fatalf("expected source label, got %q", got)
+	); got != "Cluster" {
+		t.Fatalf("expected short source name, got %q", got)
 	}
 	if got := sourceLabel(compass.SourceTypeDNSSD, "lan"); got != "DNS SD · Lan" {
 		t.Fatalf("expected dns_sd source label, got %q", got)
