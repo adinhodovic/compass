@@ -122,6 +122,9 @@ type homeData struct {
 	// both zero hides the status summary and filter.
 	UpCount   int
 	DownCount int
+	// Sources maps a service's SourceID to the last refresh of that source,
+	// for the card badge tooltip.
+	Sources map[string]registry.SourceStatus
 }
 
 type detailData struct {
@@ -195,6 +198,9 @@ func New(
 			"icon":         logo.IconHTML,
 			"sub":          sub,
 			"sourceLabel":  sourceLabel,
+			"sourceName":   sourceName,
+			"sourceType":   sourceTypeLabel,
+			"sourceIcon":   sourceTypeIcon,
 			"groupLabel":   groupLabel,
 			"serviceIDs":   serviceIDs,
 			"sourceNames":  sourceNames,
@@ -368,6 +374,10 @@ func (s Server) renderServices(w http.ResponseWriter, r *http.Request) {
 		GroupBy:    groupBy,
 		Groups:     groups,
 		GroupNames: registry.GroupNames(groups),
+		Sources:    map[string]registry.SourceStatus{},
+	}
+	for _, status := range s.visibleSourceStatusesFor(r) {
+		data.Sources[status.Type+"/"+status.Name] = status
 	}
 	for _, service := range base.Services {
 		switch {
