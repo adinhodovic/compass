@@ -20,7 +20,7 @@
   <section class="card bg-base-100 shadow-sm border border-base-300">
     <div class="card-body p-3 sm:p-4 grid gap-4 md:grid-cols-2 md:divide-x md:divide-base-300">
       <div class="md:pr-4">
-        <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="flex min-h-6 items-center justify-between gap-2 mb-3">
           <div class="flex items-center gap-2 text-warning">
             {{icon "solar:star-bold"}}
             <p class="text-xs uppercase tracking-wide text-base-content/70">Pinned</p>
@@ -29,14 +29,14 @@
         </div>
         <div class="flex flex-wrap gap-2">
           <template x-for="service in favoriteServices().slice(0, 6)" :key="service.id">
-            <span class="group flex max-w-full items-center gap-1 rounded-lg border border-base-content/10 bg-base-200/60 px-2 py-1.5 text-sm transition-colors hover:border-primary/50 hover:bg-base-200">
+            <span class="group flex max-w-full items-center gap-1 rounded-md bg-base-content/5 px-2 py-1 text-xs transition-colors hover:bg-base-content/10">
               <a class="flex min-w-0 items-center gap-2" :href="service.url" target="_blank" rel="noopener" x-on:click="trackRecent(service.id)">
                 <span class="status shrink-0" x-show="service.status" x-bind:class="service.status === 'up' ? 'status-success' : 'status-error'" role="img" x-bind:aria-label="service.status === 'up' ? 'Up' : 'Down'"></span>
                 <template x-if="service.iconURL">
-                  <span class="avatar"><span class="w-5 rounded"><img :src="service.iconURL" :alt="service.name + ' logo'" class="object-contain" loading="lazy"></span></span>
+                  <span class="avatar"><span class="w-4 rounded"><img :src="service.iconURL" :alt="service.name + ' logo'" class="object-contain" loading="lazy"></span></span>
                 </template>
                 <template x-if="!service.iconURL">
-                  <span class="avatar avatar-placeholder"><span class="bg-neutral text-neutral-content w-5 rounded text-[10px]" x-text="service.iconText || service.name.charAt(0)"></span></span>
+                  <span class="avatar avatar-placeholder"><span class="bg-neutral text-neutral-content w-4 rounded text-[9px]" x-text="service.iconText || service.name.charAt(0)"></span></span>
                 </template>
                 <span class="min-w-0 leading-tight">
                   <span class="block truncate" x-text="service.name"></span>
@@ -54,7 +54,7 @@
         </div>
       </div>
       <div class="md:pl-4">
-        <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="flex min-h-6 items-center justify-between gap-2 mb-3">
           <div class="flex items-center gap-2 text-base-content/70">
             {{icon "lucide:history"}}
             <p class="text-xs uppercase tracking-wide text-base-content/70">Recent</p>
@@ -64,14 +64,14 @@
         </div>
         <div class="flex flex-wrap gap-2">
           <template x-for="service in recentServices().slice(0, 6)" :key="service.id">
-            <a class="flex max-w-full items-center gap-2 rounded-lg border border-base-content/10 bg-base-200/60 px-2 py-1.5 text-sm transition-colors hover:border-primary/50 hover:bg-base-200"
+            <a class="flex max-w-full items-center gap-2 rounded-md bg-base-content/5 px-2 py-1 text-xs transition-colors hover:bg-base-content/10"
                :href="service.url" target="_blank" rel="noopener" x-on:click="trackRecent(service.id)">
               <span class="status shrink-0" x-show="service.status" x-bind:class="service.status === 'up' ? 'status-success' : 'status-error'" role="img" x-bind:aria-label="service.status === 'up' ? 'Up' : 'Down'"></span>
               <template x-if="service.iconURL">
-                <span class="avatar"><span class="w-5 rounded"><img :src="service.iconURL" :alt="service.name + ' logo'" class="object-contain" loading="lazy"></span></span>
+                <span class="avatar"><span class="w-4 rounded"><img :src="service.iconURL" :alt="service.name + ' logo'" class="object-contain" loading="lazy"></span></span>
               </template>
               <template x-if="!service.iconURL">
-                <span class="avatar avatar-placeholder"><span class="bg-neutral text-neutral-content w-5 rounded text-[10px]" x-text="service.iconText || service.name.charAt(0)"></span></span>
+                <span class="avatar avatar-placeholder"><span class="bg-neutral text-neutral-content w-4 rounded text-[9px]" x-text="service.iconText || service.name.charAt(0)"></span></span>
               </template>
               <span class="min-w-0 leading-tight">
                 <span class="block truncate" x-text="service.name"></span>
