@@ -2,7 +2,9 @@ package server
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -202,6 +204,7 @@ func New(
 			"json":         servicesJSON,
 			"commandIndex": commandIndex,
 			"timeAgo":      timeAgo,
+			"static":       staticURL,
 		}).ParseFS(
 			templatesFS,
 			"templates/layouts/*.html",
@@ -487,9 +490,37 @@ func absoluteOrigin(r *http.Request, trustedProxies []trustedProxyMatcher) strin
 	return scheme + "://" + host
 }
 
+// staticVersion is a short hash of every embedded static file. Templates
+// link assets through staticURL, so any asset change yields new URLs and
+// browsers skip their cached copies instead of mixing new HTML with old
+// CSS/JS.
+var staticVersion = hashStaticFS(staticFS)
+
+func hashStaticFS(fsys fs.FS) string {
+	h := sha256.New()
+	_ = fs.WalkDir(fsys, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(fsys, path)
+		if err != nil {
+			return err
+		}
+		h.Write([]byte(path))
+		h.Write(data)
+		return nil
+	})
+	return hex.EncodeToString(h.Sum(nil))[:12]
+}
+
+// staticURL returns the versioned URL for an embedded static file.
+func staticURL(name string) string {
+	return "/static/" + name + "?v=" + staticVersion
+}
+
 // staticCacheHeaders sets a 1-day cache header on /static/* in production
-// so browsers don't refetch CSS/JS on every navigation; asset filenames
-// change with each release so the cache invalidates naturally. In dev
+// so browsers don't refetch CSS/JS on every navigation; templates link
+// assets via staticURL, so a release changes the URLs. In dev
 // mode the header flips to no-store, so a hot-reload loop's freshly
 // rebuilt assets show up on the very next refresh.
 func staticCacheHeaders(devMode bool, next http.Handler) http.Handler {

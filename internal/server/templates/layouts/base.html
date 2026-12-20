@@ -1,6 +1,6 @@
 {{define "base-start"}}
 <!doctype html>
-<html lang="en" data-theme="{{if eq .DefaultTheme "dark"}}dark{{else}}light{{end}}" data-default-theme="{{.DefaultTheme}}">
+<html lang="en" data-theme="{{if eq .DefaultTheme "dark"}}dark{{else}}light{{end}}" data-default-theme="{{.DefaultTheme}}" data-mermaid-src="{{static "mermaid.min.js"}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -35,8 +35,8 @@
       root.setAttribute("data-theme", theme);
     })();
   </script>
-  <link rel="stylesheet" href="/static/app.css">
-  <link rel="stylesheet" href="/static/chroma.css">
+  <link rel="stylesheet" href="{{static "app.css"}}">
+  <link rel="stylesheet" href="{{static "chroma.css"}}">
   {{if .PrimaryColor}}
   <style>
     /* Dark variant: same hue, at least 72% lightness and muted chroma so
@@ -53,11 +53,11 @@
     }
   </style>
   {{end}}
-  <script src="/static/iconify-icon.min.js" defer></script>
-  <script src="/static/htmx.min.js" defer></script>
-  <script type="module">import Fuse from "/static/fuse.min.mjs"; window.Fuse = Fuse;</script>
-  <script src="/static/app.js" defer></script>
-  <script src="/static/alpine.min.js" defer></script>
+  <script src="{{static "iconify-icon.min.js"}}" defer></script>
+  <script src="{{static "htmx.min.js"}}" defer></script>
+  <script type="module">import Fuse from "{{static "fuse.min.mjs"}}"; window.Fuse = Fuse;</script>
+  <script src="{{static "app.js"}}" defer></script>
+  <script src="{{static "alpine.min.js"}}" defer></script>
   <title>{{if and .Meta.Title (ne .Meta.Title .Organization.Name)}}{{.Meta.Title}} · {{.Organization.Name}}{{else}}{{.Organization.Name}}{{end}}</title>
   <meta name="description" content="{{.Meta.Description}}">
   <meta property="og:site_name" content="{{.Organization.Name}}">

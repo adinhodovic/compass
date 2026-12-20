@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/adinhodovic/compass/internal/compass"
 	"github.com/adinhodovic/compass/internal/config"
@@ -228,6 +229,38 @@ func TestThemeColorUsesPrimaryColor(t *testing.T) {
 			"expected manifest theme_color to use primary color, got %s",
 			manifest.Body.String(),
 		)
+	}
+}
+
+func TestLayoutLinksVersionedStaticAssets(t *testing.T) {
+	handler := New(config.Config{}, staticProvider{}, discardLogger())
+
+	home := httptest.NewRecorder()
+	handler.ServeHTTP(home, httptest.NewRequest(http.MethodGet, "/", nil))
+	body := home.Body.String()
+	appCSS := staticURL("app.css")
+	if !strings.Contains(body, `href="`+appCSS+`"`) {
+		t.Fatalf("expected layout to link %q", appCSS)
+	}
+	if strings.Contains(body, `"/static/app.js"`) {
+		t.Fatal("expected app.js to be linked with a version query")
+	}
+
+	asset := httptest.NewRecorder()
+	handler.ServeHTTP(asset, httptest.NewRequest(http.MethodGet, appCSS, nil))
+	if asset.Code != http.StatusOK {
+		t.Fatalf("expected versioned asset to serve 200, got %d", asset.Code)
+	}
+}
+
+func TestHashStaticFSChangesWithContent(t *testing.T) {
+	a := fstest.MapFS{"app.css": {Data: []byte("a{}")}}
+	b := fstest.MapFS{"app.css": {Data: []byte("b{}")}}
+	if hashStaticFS(a) == hashStaticFS(b) {
+		t.Fatal("expected different content to produce different versions")
+	}
+	if hashStaticFS(a) != hashStaticFS(fstest.MapFS{"app.css": {Data: []byte("a{}")}}) {
+		t.Fatal("expected identical content to produce the same version")
 	}
 }
 
