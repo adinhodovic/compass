@@ -285,7 +285,6 @@
                 {{template "status-dot" .Status}}
                 <h3 class="card-title truncate text-base">{{.Name}}</h3>
               </div>
-              {{if ne $.GroupBy "source"}}
               {{$status := index $.Sources .SourceID}}
               <div class="tooltip tooltip-bottom mt-1 max-w-full" data-tip="{{sourceType .SourceType}} source · {{.Source}}{{if not $status.LastLoaded.IsZero}} · {{if $status.Error}}last refresh failed{{else}}synced{{end}} {{timeAgo $status.LastLoaded}}{{end}}">
                 <button class="badge badge-outline badge-sm max-w-full cursor-pointer gap-1 transition-colors hover:badge-ghost focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" type="button" data-source="{{.SourceID}}" x-on:click="selectSource($el.dataset.source)" aria-label="Filter by source {{sourceLabel .SourceType .Source}}">
@@ -294,7 +293,6 @@
                   {{if $status.Error}}<span class="status status-warning shrink-0" role="img" aria-label="Last refresh failed"></span>{{end}}
                 </button>
               </div>
-              {{end}}
             </div>
             <div class="flex shrink-0 items-center">
               <div class="tooltip" data-service-id="{{.ID}}" x-bind:data-tip="isFavorite($el.dataset.serviceId) ? 'Unpin' : 'Pin'">
