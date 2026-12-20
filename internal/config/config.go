@@ -260,8 +260,8 @@ type UIConfig struct {
 	DefaultTheme string `yaml:"default_theme"`
 	// PrimaryColor sets daisyUI's --color-primary. Accepts any
 	// CSS-parseable color (hex, rgb, hsl, oklch, etc.). Dark-theme
-	// variant is auto-derived (same hue, lighter, slightly less
-	// chroma).
+	// variant is auto-derived (same hue, at least 72% lightness,
+	// muted chroma).
 	PrimaryColor string `yaml:"primary_color"`
 }
 

@@ -29,7 +29,7 @@
         </div>
         <div class="flex flex-wrap gap-2">
           <template x-for="service in favoriteServices().slice(0, 6)" :key="service.id">
-            <span class="group flex max-w-full items-center gap-1 rounded-lg bg-base-200 px-2 py-1.5 text-sm transition-colors hover:bg-base-300">
+            <span class="group flex max-w-full items-center gap-1 rounded-lg border border-base-content/10 bg-base-200/60 px-2 py-1.5 text-sm transition-colors hover:border-primary/50 hover:bg-base-200">
               <a class="flex min-w-0 items-center gap-2" :href="service.url" target="_blank" rel="noopener" x-on:click="trackRecent(service.id)">
                 <span class="status shrink-0" x-show="service.status" x-bind:class="service.status === 'up' ? 'status-success' : 'status-error'" role="img" x-bind:aria-label="service.status === 'up' ? 'Up' : 'Down'"></span>
                 <template x-if="service.iconURL">
@@ -64,7 +64,7 @@
         </div>
         <div class="flex flex-wrap gap-2">
           <template x-for="service in recentServices().slice(0, 6)" :key="service.id">
-            <a class="flex max-w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-base-content/80 transition-colors hover:bg-base-200"
+            <a class="flex max-w-full items-center gap-2 rounded-lg border border-base-content/10 bg-base-200/60 px-2 py-1.5 text-sm transition-colors hover:border-primary/50 hover:bg-base-200"
                :href="service.url" target="_blank" rel="noopener" x-on:click="trackRecent(service.id)">
               <span class="status shrink-0" x-show="service.status" x-bind:class="service.status === 'up' ? 'status-success' : 'status-error'" role="img" x-bind:aria-label="service.status === 'up' ? 'Up' : 'Down'"></span>
               <template x-if="service.iconURL">
