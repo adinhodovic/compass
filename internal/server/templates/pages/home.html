@@ -42,7 +42,7 @@
                 </template>
                 <span class="min-w-0 leading-tight">
                   <span class="block truncate" x-text="service.name"></span>
-                  <span class="block truncate text-[11px] text-base-content/60" x-show="duplicateServiceName(service)" x-text="service.sourceLabel"></span>
+                  <span class="block truncate text-[11px] text-base-content/60" x-show="duplicateServiceName(service)" x-text="service.sourceName"></span>
                 </span>
               </a>
                <button type="button"
@@ -77,7 +77,7 @@
               </template>
               <span class="min-w-0 leading-tight">
                 <span class="block truncate" x-text="service.name"></span>
-                <span class="block truncate text-[11px] text-base-content/60" x-show="duplicateServiceName(service)" x-text="service.sourceLabel"></span>
+                <span class="block truncate text-[11px] text-base-content/60" x-show="duplicateServiceName(service)" x-text="service.sourceName"></span>
               </span>
             </a>
           </template>
@@ -255,6 +255,7 @@
     <div class="grid gap-2 border-b border-base-300 pb-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
       <button type="button" class="flex cursor-pointer items-center gap-2 text-left grow min-w-0 rounded-lg px-2 py-1 -mx-2 hover:bg-base-200 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" data-group="{{$groupName}}" x-on:click="toggleGroup($el.dataset.group)" aria-label="Toggle {{groupLabel . $.GroupBy $groupServices}} group">
         <span class="transition-transform shrink-0 text-base-content/60" data-group="{{$groupName}}" x-bind:class="groupCollapsed($el.dataset.group) ? '-rotate-90' : ''">{{icon "lucide:chevron-down"}}</span>
+        {{if and (eq $.GroupBy "source") $groupServices}}<span class="inline-flex shrink-0">{{sourceIcon (index $groupServices 0).SourceType}}</span>{{end}}
         <p class="text-base font-semibold truncate">{{groupLabel . $.GroupBy $groupServices}}</p>
         <span class="badge badge-ghost badge-sm" x-text="filteredGroupIDs({{$ids}}).length"></span>
       </button>

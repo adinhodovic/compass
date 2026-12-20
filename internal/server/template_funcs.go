@@ -169,9 +169,10 @@ func sourceLabel(sourceType, sourceName string) string {
 	return typeLabel + " · " + titleWords(name)
 }
 
-// sourceTypeIcon renders a 12px icon for a source type: the vendor logo
-// for platform sources, a monochrome glyph that follows the text color
-// for the rest.
+// sourceTypeIcon renders a text-sized (1em) icon for a source type: the
+// vendor logo for platform sources, a monochrome glyph that follows the
+// text color for the rest. Sized inline because Tailwind does not scan Go
+// files for classes.
 func sourceTypeIcon(sourceType string) template.HTML {
 	brand := map[string]string{
 		compass.SourceTypeDocker:     "docker",
@@ -183,7 +184,7 @@ func sourceTypeIcon(sourceType string) template.HTML {
 	sourceType = strings.ToLower(strings.TrimSpace(sourceType))
 	if slug, ok := brand[sourceType]; ok {
 		return template.HTML(fmt.Sprintf(
-			`<img src="%s" alt="" class="size-3 shrink-0 object-contain">`,
+			`<img src="%s" alt="" class="shrink-0 object-contain" style="width:1em;height:1em">`,
 			template.HTMLEscapeString(logo.Resolve("dashboardicons:"+slug, "", "").URL),
 		))
 	}
@@ -197,7 +198,7 @@ func sourceTypeIcon(sourceType string) template.HTML {
 		glyph = "lucide:radar"
 	}
 	return template.HTML(fmt.Sprintf(
-		`<iconify-icon class="shrink-0" icon="%s" width="12" height="12" aria-hidden="true"></iconify-icon>`,
+		`<iconify-icon class="shrink-0" icon="%s" width="1em" height="1em" aria-hidden="true"></iconify-icon>`,
 		glyph,
 	))
 }
@@ -220,7 +221,7 @@ func groupLabel(group string, mode string, services []compass.Service) string {
 		return titleWords(group)
 	}
 	if len(services) > 0 {
-		return sourceLabel(services[0].SourceType, services[0].Source)
+		return sourceName(services[0].SourceType, services[0].Source)
 	}
 	return titleWords(group)
 }

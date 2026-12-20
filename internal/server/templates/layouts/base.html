@@ -14,7 +14,7 @@
        favicon and saves a network round-trip. */}}
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232563eb'/%3E%3Ctext x='16' y='21' font-family='system-ui,sans-serif' font-size='14' font-weight='600' fill='white' text-anchor='middle'%3E{{$siteLogo.Text}}%3C/text%3E%3C/svg%3E">
   {{end}}
-  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
   <script>
     // Set the theme as early as possible to avoid a flash of the wrong
     // colors on initial render. Primary color (if any) comes from
