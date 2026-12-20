@@ -6,12 +6,10 @@
 import { storageGet, storageSet, storageRemove, safeJSONParse } from './storage.js';
 
 export function compassShell() {
-  const stored = storageGet('compass-theme');
-  const initialTheme = (stored === 'light' || stored === 'dark')
-    ? stored
-    : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  // The inline script in base.html already resolved the stored choice,
+  // ui.default_theme and prefers-color-scheme onto <html data-theme>.
   return {
-    theme: initialTheme,
+    theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
     mobileMenuOpen: false,
     toast: { show: false, message: '' },
     toastTimer: null,

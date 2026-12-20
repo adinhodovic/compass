@@ -94,6 +94,7 @@ type Base struct {
 	CanLogout       bool
 	NotesEditable   bool
 	PrimaryColor    string
+	DefaultTheme    string
 	HeaderLinks     []config.LinkConfig
 	FooterLinks     []config.LinkConfig
 	Version         string
@@ -402,6 +403,7 @@ func (s Server) baseData(r *http.Request) Base {
 		CanLogout:       len(s.cfg.Auth.Basic.Users) > 0,
 		NotesEditable:   s.notesEditable(r),
 		PrimaryColor:    s.cfg.UI.PrimaryColor,
+		DefaultTheme:    s.cfg.UI.DefaultTheme,
 		HeaderLinks:     s.cfg.HeaderLinks,
 		FooterLinks:     s.cfg.FooterLinks,
 		Version:         Version,

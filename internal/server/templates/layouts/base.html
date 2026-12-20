@@ -1,6 +1,6 @@
 {{define "base-start"}}
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="{{if eq .DefaultTheme "dark"}}dark{{else}}light{{end}}" data-default-theme="{{.DefaultTheme}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,14 +20,19 @@
     // colors on initial render. Primary color (if any) comes from
     // compass.yaml's ui.primary_color and is rendered server-side as an
     // inline style on <html>, so no client work needed for it.
+    // Fallback order: the user's toggle choice, then ui.default_theme,
+    // then prefers-color-scheme when the default is "system".
     (() => {
+      const root = document.documentElement;
       let stored = null;
       try { stored = localStorage.getItem("compass-theme"); } catch {}
-      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const fallback = root.dataset.defaultTheme;
       const theme = (stored === "light" || stored === "dark")
         ? stored
-        : (prefersDark ? "dark" : "light");
-      document.documentElement.setAttribute("data-theme", theme);
+        : (fallback === "light" || fallback === "dark")
+          ? fallback
+          : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      root.setAttribute("data-theme", theme);
     })();
   </script>
   <link rel="stylesheet" href="/static/app.css">

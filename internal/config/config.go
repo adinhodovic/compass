@@ -255,6 +255,9 @@ type OrganizationConfig struct {
 
 type UIConfig struct {
 	DefaultGroupBy string `yaml:"default_group_by"`
+	// DefaultTheme is the theme shown until a user picks one with the
+	// navbar toggle: system (follow prefers-color-scheme), light, or dark.
+	DefaultTheme string `yaml:"default_theme"`
 	// PrimaryColor sets daisyUI's --color-primary. Accepts any
 	// CSS-parseable color (hex, rgb, hsl, oklch, etc.). Dark-theme
 	// variant is auto-derived (same hue, lighter, slightly less
@@ -521,6 +524,9 @@ func setDefaults(cfg *Config) {
 	if cfg.UI.DefaultGroupBy == "" {
 		cfg.UI.DefaultGroupBy = compass.GroupBySource
 	}
+	if cfg.UI.DefaultTheme == "" {
+		cfg.UI.DefaultTheme = "system"
+	}
 	if cfg.UI.PrimaryColor == "" {
 		// Tailwind blue-600 — a recognizable, accessible default. Any
 		// CSS-parseable color works here (hex, rgb(), hsl(), oklch()...);
@@ -600,6 +606,11 @@ func validate(cfg *Config) error {
 	if cfg.UI.DefaultGroupBy != compass.GroupByTags &&
 		cfg.UI.DefaultGroupBy != compass.GroupBySource {
 		return fmt.Errorf("ui.default_group_by must be tags or source")
+	}
+	switch cfg.UI.DefaultTheme {
+	case "system", "light", "dark":
+	default:
+		return fmt.Errorf("ui.default_theme must be system|light|dark, got %q", cfg.UI.DefaultTheme)
 	}
 	if !safeCSSDeclarationValue(cfg.UI.PrimaryColor) {
 		return fmt.Errorf("ui.primary_color contains unsafe CSS characters")

@@ -622,3 +622,45 @@ func writeConfig(t *testing.T, content string) string {
 	}
 	return path
 }
+
+func TestLoadDefaultTheme(t *testing.T) {
+	tests := []struct {
+		name    string
+		ui      string
+		want    string
+		wantErr bool
+	}{
+		{name: "unset defaults to system", ui: "", want: "system"},
+		{name: "light", ui: "ui:\n  default_theme: light\n", want: "light"},
+		{name: "dark", ui: "ui:\n  default_theme: dark\n", want: "dark"},
+		{name: "invalid", ui: "ui:\n  default_theme: auto\n", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := writeConfig(t, `
+organization:
+  name: Compass
+`+tt.ui+`services:
+  sources:
+    - type: static
+      name: manual
+      services:
+        - name: Grafana
+          url: https://grafana.local
+`)
+			cfg, err := Load(path)
+			if tt.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "ui.default_theme") {
+					t.Fatalf("expected default_theme validation error, got %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("load: %v", err)
+			}
+			if cfg.UI.DefaultTheme != tt.want {
+				t.Fatalf("DefaultTheme = %q, want %q", cfg.UI.DefaultTheme, tt.want)
+			}
+		})
+	}
+}
