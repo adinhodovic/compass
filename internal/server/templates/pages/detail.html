@@ -13,13 +13,13 @@
       <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6">
         {{if eq $logo.Kind "image"}}
         <div class="avatar shrink-0">
-          <div class="w-12 sm:w-16 rounded-xl ring-2 ring-primary/20 ring-offset-2 ring-offset-base-100">
+          <div class="w-12 sm:w-14 rounded-xl ring-2 ring-primary/20 ring-offset-2 ring-offset-base-100">
             <img src="{{$logo.URL}}" alt="{{.Service.Name}} logo" class="object-contain" loading="lazy">
           </div>
         </div>
         {{else}}
         <div class="avatar avatar-placeholder shrink-0">
-          <div class="w-12 sm:w-16 rounded-xl bg-primary text-primary-content ring-2 ring-primary/20 ring-offset-2 ring-offset-base-100">
+          <div class="w-12 sm:w-14 rounded-xl bg-primary text-primary-content ring-2 ring-primary/20 ring-offset-2 ring-offset-base-100">
             <span class="text-lg sm:text-xl font-semibold">{{$logo.Text}}</span>
           </div>
         </div>
@@ -29,30 +29,36 @@
           <p class="text-xs uppercase font-semibold tracking-wide text-primary">Service</p>
           <div class="mt-1 flex min-w-0 items-center gap-3">
             {{template "status-dot" .Service.Status}}
-            <h1 class="min-w-0 text-2xl sm:text-3xl font-bold break-words">{{.Service.Name}}</h1>
+            <h1 class="min-w-0 text-xl sm:text-2xl font-bold break-words">{{.Service.Name}}</h1>
           </div>
           <div class="mt-3 flex flex-wrap gap-1.5">
-            <span class="badge badge-outline max-w-full truncate">{{sourceLabel .Service.SourceType .Service.Source}}</span>
+            <div class="tooltip tooltip-bottom max-w-full" data-tip="{{sourceType .Service.SourceType}} source · {{.Service.Source}}{{if not .SourceStatus.LastLoaded.IsZero}} · {{if .SourceStatus.Error}}last refresh failed{{else}}synced{{end}} {{timeAgo .SourceStatus.LastLoaded}}{{end}}">
+              <span class="badge badge-outline badge-sm max-w-full gap-1">
+                {{sourceIcon .Service.SourceType}}
+                <span class="truncate">{{sourceName .Service.SourceType .Service.Source}}</span>
+                {{if .SourceStatus.Error}}<span class="status status-warning shrink-0" role="img" aria-label="Last refresh failed"></span>{{end}}
+              </span>
+            </div>
             {{range $index, $tag := .Service.Tags}}
               {{if eq $index 0}}
-              <span class="badge badge-primary max-w-full truncate border-primary bg-primary text-primary-content">{{$tag}}</span>
+              <span class="badge badge-primary badge-sm max-w-full truncate border-primary bg-primary text-primary-content">{{$tag}}</span>
               {{else}}
-              <span class="badge badge-outline max-w-full truncate border-primary/40 text-primary {{if ge $index 5}}hidden sm:inline-flex{{end}}">{{$tag}}</span>
+              <span class="badge badge-outline badge-sm max-w-full truncate border-primary/40 text-primary {{if ge $index 5}}hidden sm:inline-flex{{end}}">{{$tag}}</span>
               {{end}}
             {{end}}
-            {{if gt (len .Service.Tags) 5}}<span class="badge badge-ghost sm:hidden">+{{sub (len .Service.Tags) 5}} more</span>{{end}}
+            {{if gt (len .Service.Tags) 5}}<span class="badge badge-ghost badge-sm sm:hidden">+{{sub (len .Service.Tags) 5}} more</span>{{end}}
           </div>
-          {{if .Service.Description}}<p class="mt-4 text-base-content/80">{{.Service.Description}}</p>{{end}}
+          {{if .Service.Description}}<p class="mt-4 text-sm text-base-content/80">{{.Service.Description}}</p>{{end}}
         </div>
 
         <div class="card-actions hidden shrink-0 sm:flex">
-          <a class="btn btn-primary" href="{{.Service.URL}}" target="_blank" rel="noopener">{{icon "lucide:external-link"}}Open</a>
-          <button class="btn" type="button" data-copy="{{.Service.URL}}" x-on:click="copy($el.dataset.copy)">{{icon "lucide:copy"}}Copy</button>
+          <a class="btn btn-primary btn-sm" href="{{.Service.URL}}" target="_blank" rel="noopener">{{icon "lucide:external-link"}}Open</a>
+          <button class="btn btn-sm" type="button" data-copy="{{.Service.URL}}" x-on:click="copy($el.dataset.copy)">{{icon "lucide:copy"}}Copy</button>
         </div>
       </div>
       <div class="card-actions mt-2 grid grid-cols-2 gap-2 sm:hidden">
-        <a class="btn btn-primary flex-1" href="{{.Service.URL}}" target="_blank" rel="noopener">{{icon "lucide:external-link"}}Open</a>
-        <button class="btn flex-1" type="button" data-copy="{{.Service.URL}}" x-on:click="copy($el.dataset.copy)">{{icon "lucide:copy"}}Copy</button>
+        <a class="btn btn-primary btn-sm flex-1" href="{{.Service.URL}}" target="_blank" rel="noopener">{{icon "lucide:external-link"}}Open</a>
+        <button class="btn btn-sm flex-1" type="button" data-copy="{{.Service.URL}}" x-on:click="copy($el.dataset.copy)">{{icon "lucide:copy"}}Copy</button>
       </div>
     </div>
   </section>
@@ -64,11 +70,11 @@
         <div class="flex items-start gap-2">
           <span class="mt-0.5 flex size-8 items-center justify-center rounded-full bg-secondary/10 text-secondary">{{icon "lucide:waypoints"}}</span>
           <div>
-            <h2 class="card-title">Links</h2>
+            <h2 class="card-title text-base">Links</h2>
             <p class="text-xs text-base-content/60">Health, docs, repos, runbooks, and other service actions.</p>
           </div>
         </div>
-        <span class="badge badge-secondary badge-soft" aria-label="{{len .Service.Links}} service links">{{len .Service.Links}} links</span>
+        <span class="badge badge-secondary badge-soft badge-sm" aria-label="{{len .Service.Links}} service links">{{len .Service.Links}} links</span>
       </div>
       <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {{range .Service.Links}}
@@ -92,14 +98,14 @@
     <div class="card-body p-4 sm:p-6">
       <div class="flex items-center gap-2">
         <span class="flex size-8 items-center justify-center rounded-full bg-primary/10 text-primary">{{icon "lucide:link"}}</span>
-        <h2 class="card-title">Connection</h2>
+        <h2 class="card-title text-base">Connection</h2>
       </div>
       <div class="grid gap-2 sm:join sm:flex sm:gap-0">
         <label class="sr-only" for="service-url">Service URL</label>
-        <input id="service-url" class="input min-w-0 w-full font-mono sm:join-item" readonly value="{{.Service.URL}}">
+        <input id="service-url" class="input input-sm min-w-0 w-full font-mono sm:join-item" readonly value="{{.Service.URL}}">
         <div class="grid grid-cols-2 gap-2 sm:contents">
-          <button class="btn sm:join-item sm:flex-none" type="button" data-copy="{{.Service.URL}}" x-on:click="copy($el.dataset.copy)">{{icon "lucide:copy"}}URL</button>
-          <button class="btn btn-soft sm:join-item sm:flex-none" type="button" data-copy="{{.Service.ID}}" x-on:click="copy($el.dataset.copy)">{{icon "lucide:hash"}}ID</button>
+          <button class="btn btn-sm sm:join-item sm:flex-none" type="button" data-copy="{{.Service.URL}}" x-on:click="copy($el.dataset.copy)">{{icon "lucide:copy"}}URL</button>
+          <button class="btn btn-soft btn-sm sm:join-item sm:flex-none" type="button" data-copy="{{.Service.ID}}" x-on:click="copy($el.dataset.copy)">{{icon "lucide:hash"}}ID</button>
         </div>
       </div>
       {{with .Service.Status}}
@@ -115,7 +121,7 @@
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-center gap-2">
           <span class="flex size-8 items-center justify-center rounded-full bg-accent/10 text-accent">{{icon "lucide:notebook-pen"}}</span>
-          <h2 class="card-title">Notes</h2>
+          <h2 class="card-title text-base">Notes</h2>
         </div>
         <div class="flex items-center gap-2">
           {{if .NotesEditable}}
@@ -154,11 +160,11 @@
         <div class="flex items-start gap-2">
           <span class="mt-0.5 flex size-8 items-center justify-center rounded-full bg-info/10 text-info">{{icon "lucide:database"}}</span>
           <div>
-          <h2 class="card-title">Metadata</h2>
+          <h2 class="card-title text-base">Metadata</h2>
           <p class="text-xs text-base-content/60">Source-provided fields for debugging and context.</p>
           </div>
         </div>
-        <span class="badge badge-info badge-soft" aria-label="{{len (metadata .Service.Metadata)}} metadata fields">{{len (metadata .Service.Metadata)}} fields</span>
+        <span class="badge badge-info badge-soft badge-sm" aria-label="{{len (metadata .Service.Metadata)}} metadata fields">{{len (metadata .Service.Metadata)}} fields</span>
       </div>
       <div class="grid gap-2 sm:hidden">
         {{range metadata .Service.Metadata}}
@@ -203,14 +209,14 @@
   <section>
     <div class="mb-3 flex items-center gap-2 sm:mb-4">
       <span class="flex size-8 items-center justify-center rounded-full bg-secondary/10 text-secondary">{{icon "lucide:chart-no-axes-combined"}}</span>
-      <h2 class="card-title">Grafana panels</h2>
+      <h2 class="card-title text-base">Grafana panels</h2>
     </div>
     <div class="grid gap-3 sm:gap-4{{if gt (len .Service.Panels) 1}} lg:grid-cols-2{{end}}">
       {{range .Service.Panels}}
       <article class="card bg-base-100 shadow-sm border border-base-300">
         <div class="card-body p-4 sm:p-6">
           <div class="flex items-start justify-between gap-2">
-            <h3 class="card-title min-w-0 break-words">{{.Title}}</h3>
+            <h3 class="card-title min-w-0 text-base break-words">{{.Title}}</h3>
             <div class="tooltip tooltip-left shrink-0" data-tip="Copy shortcode to embed this panel in a markdown page">
               <button class="btn btn-ghost btn-xs gap-1" type="button"
                       data-copy='{{printf "{{< panel service=%s title=%q >}}" $.Service.ID .Title}}'
@@ -230,7 +236,7 @@
     <div class="card-body p-4 sm:p-6">
       <div class="mb-3 flex items-center gap-2">
         <span class="flex size-8 items-center justify-center rounded-full bg-warning/10 text-warning">{{icon "lucide:files"}}</span>
-        <h2 class="card-title">Mentioned in</h2>
+        <h2 class="card-title text-base">Mentioned in</h2>
       </div>
       <ul class="menu menu-sm bg-base-200 rounded-box w-full">
         {{range .Backlinks}}

@@ -97,8 +97,8 @@ func TestHomeSourceBadge(t *testing.T) {
 
 	bySource := httptest.NewRecorder()
 	handler.ServeHTTP(bySource, httptest.NewRequest(http.MethodGet, "/?group=source", nil))
-	if strings.Contains(bySource.Body.String(), `x-on:click="selectSource(`) {
-		t.Error("expected source badges to be hidden when grouped by source")
+	if !strings.Contains(bySource.Body.String(), `x-on:click="selectSource(`) {
+		t.Error("expected source badges on cards when grouped by source too")
 	}
 }
 
@@ -141,5 +141,40 @@ func TestManifestLinkSendsCredentials(t *testing.T) {
 	want := `<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">`
 	if !strings.Contains(resp.Body.String(), want) {
 		t.Fatalf("expected layout to contain %q", want)
+	}
+}
+
+func TestDetailSourceBadge(t *testing.T) {
+	provider := debugProvider{
+		services: []compass.Service{{
+			ID:         "cluster-grafana",
+			Name:       "Grafana",
+			URL:        "https://grafana.local",
+			Source:     "cluster",
+			SourceType: "kubernetes",
+		}},
+		statuses: []registry.SourceStatus{{
+			Name:       "cluster",
+			Type:       "kubernetes",
+			LastLoaded: time.Now(),
+			Error:      "dial tcp secret-host.internal: refused",
+		}},
+	}
+	handler := New(config.Config{}, provider, discardLogger())
+	resp := httptest.NewRecorder()
+	handler.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, "/services/cluster-grafana", nil))
+	body := resp.Body.String()
+	for _, want := range []string{
+		`data-tip="Kubernetes source · cluster · last refresh failed`,
+		`<span class="truncate">Cluster</span>`,
+		"kubernetes.svg",
+		`aria-label="Last refresh failed"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("expected detail page to contain %q", want)
+		}
+	}
+	if strings.Contains(body, "secret-host.internal") {
+		t.Error("source error text must not be rendered on the detail page")
 	}
 }

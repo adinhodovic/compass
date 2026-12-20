@@ -133,6 +133,9 @@ type detailData struct {
 	Base
 	Service   compass.Service
 	Backlinks []pages.Page
+	// SourceStatus is the last refresh of the service's source, for the
+	// source badge tooltip. Zero when the source is not visible.
+	SourceStatus registry.SourceStatus
 }
 
 type pageData struct {
@@ -583,11 +586,17 @@ func (s Server) detail(w http.ResponseWriter, r *http.Request) {
 	if svcLogo := logo.Resolve(svc.Icon, svc.Name, svc.SourceType); svcLogo.Kind == "image" {
 		base.Meta.Image = absoluteImageURL(absoluteOrigin(r, s.trustedProxies), svcLogo.URL)
 	}
-	s.render(w, "detail", detailData{
+	data := detailData{
 		Base:      base,
 		Service:   svc,
 		Backlinks: backlinks,
-	})
+	}
+	for _, status := range s.visibleSourceStatusesFor(r) {
+		if status.Type+"/"+status.Name == svc.SourceID() {
+			data.SourceStatus = status
+		}
+	}
+	s.render(w, "detail", data)
 }
 
 // debug renders an Alloy-style overview of every source's last load
