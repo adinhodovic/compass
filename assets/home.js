@@ -53,9 +53,9 @@ export function compassHome() {
       }, {});
       this.tagOptions = Object.keys(this.tagCounts).sort((a, b) => this.tagSort(a, b));
       const sourceMap = new Map();
-      this.services.forEach((service) => sourceMap.set(service.sourceID, service.sourceLabel));
+      this.services.forEach((service) => sourceMap.set(service.sourceID, { label: service.sourceName, icon: service.sourceIcon }));
       this.sourceOptions = [...sourceMap.entries()]
-        .map(([value, label]) => ({ value, label }))
+        .map(([value, option]) => ({ value, ...option }))
         .sort((a, b) => a.label.localeCompare(b.label));
       const userKey = (document.body.dataset.user || 'anon').trim().toLowerCase();
       this.storage = {
