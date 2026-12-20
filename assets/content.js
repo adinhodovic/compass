@@ -58,7 +58,7 @@ async function maybeRenderMermaid(root = document) {
   const blocks = root.querySelectorAll('pre code.language-mermaid');
   if (!blocks.length) return;
   try {
-    await loadScriptOnce('/static/mermaid.min.js');
+    await loadScriptOnce(document.documentElement.dataset.mermaidSrc);
   } catch (err) {
     console.error('mermaid: failed to load', err);
     return;
