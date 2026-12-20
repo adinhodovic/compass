@@ -183,6 +183,31 @@ func TestHomeRendersPinnedAndRecentEmptyStates(t *testing.T) {
 	}
 }
 
+func TestLayoutRendersDefaultTheme(t *testing.T) {
+	tests := []struct {
+		theme string
+		want  string
+	}{
+		{theme: "system", want: `data-theme="light" data-default-theme="system"`},
+		{theme: "light", want: `data-theme="light" data-default-theme="light"`},
+		{theme: "dark", want: `data-theme="dark" data-default-theme="dark"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.theme, func(t *testing.T) {
+			handler := New(
+				config.Config{UI: config.UIConfig{DefaultTheme: tt.theme}},
+				staticProvider{},
+				discardLogger(),
+			)
+			resp := httptest.NewRecorder()
+			handler.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, "/", nil))
+			if !strings.Contains(resp.Body.String(), tt.want) {
+				t.Fatalf("expected layout to contain %q", tt.want)
+			}
+		})
+	}
+}
+
 func TestServerServesConfiguredAssetsDir(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(

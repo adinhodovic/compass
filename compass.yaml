@@ -19,6 +19,7 @@ organization:
 
 ui:
   default_group_by: source                # source (default) | tags
+  # default_theme: system                 # system (default) | light | dark
   # primary_color: "#2563eb"              # any CSS color; dark variant auto-derived
 
 # logging:

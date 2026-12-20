@@ -14,6 +14,7 @@ organization:
 
 ui:
   default_group_by: source  # or "tags"
+  default_theme: system     # system (default) | light | dark
   primary_color: "#2563eb"  # any CSS color; defaults to Tailwind blue-600
 
 catalog:
@@ -79,6 +80,7 @@ passes through.
 | Field              | Notes                                                                      |
 | ------------------ | -------------------------------------------------------------------------- |
 | `default_group_by` | Initial grouping on the homepage: `source` (default) or `tags`.            |
+| `default_theme`    | Theme shown until a user picks one with the navbar toggle: `system` (default, follows the browser's `prefers-color-scheme`), `light`, or `dark`. A user's toggle choice is remembered in their browser and wins over this. |
 | `primary_color`    | Sets daisyUI's `--color-primary`. Any CSS-parseable color (hex, `rgb()`, `hsl()`, `oklch()`). The dark-theme variant is auto-derived (same hue, lighter, slightly less chroma) so you only configure one value. Defaults to Tailwind blue-600 (`#2563eb`). |
 
 Compass ships only light and dark themes. Pick one primary color; the
