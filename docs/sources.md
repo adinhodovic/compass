@@ -69,9 +69,9 @@ Rules:
 
 - Source access applies to dashboard cards, service detail pages, command
   search, page shortcodes, and normal source-status indicators.
-- `/debug` is controlled separately by `debug.required_groups`. Users allowed
-  onto `/debug` see the full source inventory, including sources hidden from
-  their normal dashboard view.
+- `/debug` follows the same source access rules unless `debug.required_groups`
+  is set. Users in a debug group see the full source inventory, including
+  sources hidden from their normal dashboard view.
 - Group names come from Basic auth user config or forwarded auth headers. See
   [Configuration → Auth](configuration.md#auth).
 
