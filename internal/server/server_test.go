@@ -208,6 +208,29 @@ func TestLayoutRendersDefaultTheme(t *testing.T) {
 	}
 }
 
+func TestThemeColorUsesPrimaryColor(t *testing.T) {
+	handler := New(
+		config.Config{UI: config.UIConfig{PrimaryColor: "#0d9488"}},
+		staticProvider{},
+		discardLogger(),
+	)
+
+	home := httptest.NewRecorder()
+	handler.ServeHTTP(home, httptest.NewRequest(http.MethodGet, "/", nil))
+	if !strings.Contains(home.Body.String(), `<meta name="theme-color" content="#0d9488">`) {
+		t.Fatal("expected theme-color meta to use primary color")
+	}
+
+	manifest := httptest.NewRecorder()
+	handler.ServeHTTP(manifest, httptest.NewRequest(http.MethodGet, "/manifest.webmanifest", nil))
+	if !strings.Contains(manifest.Body.String(), `"theme_color":"#0d9488"`) {
+		t.Fatalf(
+			"expected manifest theme_color to use primary color, got %s",
+			manifest.Body.String(),
+		)
+	}
+}
+
 func TestServerServesConfiguredAssetsDir(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(

@@ -654,7 +654,9 @@ func (s Server) manifest(w http.ResponseWriter, r *http.Request) {
 		"start_url":        "/",
 		"display":          "standalone",
 		"background_color": "#ffffff",
-		"theme_color":      "#570df8",
+	}
+	if s.cfg.UI.PrimaryColor != "" {
+		manifest["theme_color"] = s.cfg.UI.PrimaryColor
 	}
 	if iconURL != "" {
 		manifest["icons"] = []map[string]any{

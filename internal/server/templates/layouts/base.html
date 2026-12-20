@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#570df8">
+  {{if .PrimaryColor}}<meta name="theme-color" content="{{.PrimaryColor}}">{{end}}
   {{$siteLogo := logo .Organization.Logo .Organization.Name "organization"}}
   {{if eq $siteLogo.Kind "image"}}
   <link rel="icon" href="{{$siteLogo.URL}}">
