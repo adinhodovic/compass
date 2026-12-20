@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#570df8">
+  {{if .PrimaryColor}}<meta name="theme-color" content="{{.PrimaryColor}}">{{end}}
   {{$siteLogo := logo .Organization.Logo .Organization.Name "organization"}}
   {{if eq $siteLogo.Kind "image"}}
   <link rel="icon" href="{{$siteLogo.URL}}">
@@ -39,16 +39,17 @@
   <link rel="stylesheet" href="/static/chroma.css">
   {{if .PrimaryColor}}
   <style>
-    /* Dark variant: same hue, lifted lightness, slightly less chroma.
-       Content: tinted near-white in primary's hue family. */
+    /* Dark variant: same hue, at least 72% lightness and muted chroma so
+       saturated colors don't glare on the dark base. Content is a dark
+       tint for contrast on the lighter fill. */
     :root { --compass-primary: {{.PrimaryColor}}; }
     [data-theme="light"] {
       --color-primary: var(--compass-primary);
       --color-primary-content: oklch(from var(--color-primary) 98% 0.005 h);
     }
     [data-theme="dark"] {
-      --color-primary: oklch(from var(--compass-primary) calc(l + 0.10) calc(c * 0.90) h);
-      --color-primary-content: oklch(from var(--color-primary) 98% 0.005 h);
+      --color-primary: oklch(from var(--compass-primary) max(l, 0.72) calc(c * 0.6) h);
+      --color-primary-content: oklch(from var(--color-primary) 22% 0.03 h);
     }
   </style>
   {{end}}

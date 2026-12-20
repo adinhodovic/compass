@@ -5,6 +5,16 @@
 @plugin "@tailwindcss/typography";
 @plugin "daisyui";
 
+/* Neutral (zinc) surfaces for the dark theme. daisyUI's default dark base
+   is blue-tinted, which clashes with blue primary colors. */
+@plugin "daisyui/theme" {
+  name: "dark";
+  --color-base-100: oklch(21% 0.006 286);
+  --color-base-200: oklch(18.5% 0.005 286);
+  --color-base-300: oklch(16% 0.005 286);
+  --color-base-content: oklch(92% 0.004 286);
+}
+
 [x-cloak] {
   display: none !important;
 }
