@@ -555,6 +555,9 @@ func setDefaults(cfg *Config) {
 		cfg.Debug.Enabled = &on
 	}
 	cfg.Assets.Dir = strings.TrimSpace(cfg.Assets.Dir)
+	for i := range cfg.Services.Sources {
+		cfg.Services.Sources[i].Name = strings.TrimSpace(cfg.Services.Sources[i].Name)
+	}
 	for i := range cfg.Status {
 		setStatusDefaults(&cfg.Status[i])
 	}

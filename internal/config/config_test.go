@@ -116,6 +116,32 @@ services:
 	}
 }
 
+// Source access rules are keyed by the trimmed name, so a padded name left
+// untrimmed would make a restricted source's services look public.
+func TestLoadTrimsSourceNames(t *testing.T) {
+	path := writeConfig(t, `
+organization:
+  name: Compass
+services:
+  sources:
+    - type: static
+      name: " private "
+      access:
+        required_groups: [admins]
+      services:
+        - name: Payroll
+          url: https://payroll.internal
+`)
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if got := cfg.Services.Sources[0].Name; got != "private" {
+		t.Fatalf("expected trimmed source name, got %q", got)
+	}
+}
+
 func TestLoadRejectsDuplicateSourceIdentity(t *testing.T) {
 	path := writeConfig(t, `
 organization:
