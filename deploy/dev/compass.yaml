@@ -39,10 +39,11 @@ home:
   page: home
 
 # Exercises status providers against the dev Prometheus + blackbox.
-status:
+monitoring:
   - type: prometheus
     url: http://localhost:9090
     interval: 15s
+    status: {}
 
 services:
   sources:

@@ -31,13 +31,15 @@ func newStatusProvider(t *testing.T, name string, srv *statusServer) *status.Pro
 		_, _ = w.Write([]byte(srv.body))
 	}))
 	t.Cleanup(ts.Close)
-	return status.New(config.StatusConfig{
-		Type:     config.StatusTypeJSON,
+	return status.New(config.MonitoringConfig{
+		Type:     config.MonitoringTypeJSON,
 		Name:     name,
-		Endpoint: ts.URL,
 		Interval: "1h",
-		Service:  "key",
-		Up:       "up",
+		Status: &config.MonitoringStatusConfig{
+			Endpoint: ts.URL,
+			Service:  "key",
+			Up:       "up",
+		},
 	}, ts.Client())
 }
 

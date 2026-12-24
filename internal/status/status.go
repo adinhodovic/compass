@@ -1,6 +1,6 @@
 // Package status fetches up/down checks from an external monitoring
 // system. Every provider is a JSON endpoint walked with gjson paths; the
-// prometheus and gatus config types are presets expanded in
+// prometheus and gatus monitoring types are presets expanded in
 // internal/config, so this package only knows the generic form. Matching
 // checks to services is the registry's job.
 package status
@@ -39,8 +39,9 @@ type Provider struct {
 	client      *http.Client
 }
 
-// New builds a provider from a validated, defaulted config entry.
-func New(cfg config.StatusConfig, client *http.Client) *Provider {
+// New builds a provider from a validated, defaulted monitoring entry with
+// a status block.
+func New(cfg config.MonitoringConfig, client *http.Client) *Provider {
 	if client == nil {
 		client = http.DefaultClient
 	}
@@ -49,12 +50,12 @@ func New(cfg config.StatusConfig, client *http.Client) *Provider {
 	return &Provider{
 		name:        cfg.Name,
 		typ:         cfg.Type,
-		endpoint:    cfg.Endpoint,
+		endpoint:    cfg.Status.Endpoint,
 		headers:     cfg.Headers,
 		interval:    interval,
-		itemsPath:   cfg.Items,
-		servicePath: cfg.Service,
-		upPath:      cfg.Up,
+		itemsPath:   cfg.Status.Items,
+		servicePath: cfg.Status.Service,
+		upPath:      cfg.Status.Up,
 		client:      client,
 	}
 }

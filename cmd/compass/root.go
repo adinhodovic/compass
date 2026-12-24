@@ -130,8 +130,8 @@ func runCompass(cmd *cobra.Command, args []string) error {
 	}
 
 	opts := registryOptionsFromConfig(cfg)
-	for _, st := range cfg.Status {
-		opts = append(opts, registry.WithStatusProviders(status.New(st, httpClient)))
+	for _, m := range cfg.Monitoring {
+		opts = append(opts, registry.WithStatusProviders(status.New(m, httpClient)))
 	}
 	reg := registry.NewFromEntries(entries, logger, catalogDB, opts...)
 	defer func() {
