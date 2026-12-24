@@ -234,9 +234,24 @@ func registryOptionsFromConfig(cfg config.Config) []registry.Option {
 	if filters.ExcludeWildcardHosts != nil {
 		excludeWildcards = *filters.ExcludeWildcardHosts
 	}
-	return []registry.Option{registry.WithFilters(registry.Filters{
+	options := []registry.Option{registry.WithFilters(registry.Filters{
 		ExcludeURLPatterns:   filters.ExcludeURLPatterns,
 		DedupeWWW:            dedupeWWW,
 		ExcludeWildcardHosts: excludeWildcards,
 	})}
+	if p := cfg.Metrics.Prometheus; p.URL != "" {
+		timeout, _ := time.ParseDuration(p.Timeout)
+		refresh, _ := time.ParseDuration(p.RefreshInterval)
+		options = append(
+			options,
+			registry.WithPrometheusMetrics(
+				p.URL,
+				timeout,
+				refresh,
+				p.MaxConcurrency,
+				cfg.Metrics.Services,
+			),
+		)
+	}
+	return options
 }

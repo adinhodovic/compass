@@ -34,6 +34,7 @@ const defaultLoadTimeout = 30 * time.Second
 // starts background refresh loops per source. Reads via Services() return
 // the current snapshot atomically.
 type Registry struct {
+	cards       *cardMetrics
 	entries     []*entryState
 	catalog     catalog.DB
 	logger      *slog.Logger
@@ -126,6 +127,7 @@ func (r *Registry) Load(ctx context.Context) ([]compass.Service, error) {
 		}
 	}
 	r.refreshStatuses(ctx)
+	r.refreshCards(ctx)
 	return r.Services(), joinSourceErrors("source load", errs)
 }
 
@@ -134,6 +136,9 @@ func (r *Registry) Load(ctx context.Context) ([]compass.Service, error) {
 // interval == 0 are skipped. Returns immediately; goroutines exit when ctx
 // is cancelled.
 func (r *Registry) Watch(ctx context.Context) {
+	if r.cards != nil {
+		go r.watchCards(ctx)
+	}
 	for _, e := range r.entries {
 		if e.interval <= 0 {
 			continue
@@ -201,6 +206,7 @@ func (r *Registry) Refresh(ctx context.Context) error {
 		}
 	}
 	r.refreshStatuses(ctx)
+	r.refreshCards(ctx)
 	return joinSourceErrors("refresh", errs)
 }
 
@@ -217,6 +223,13 @@ func (r *Registry) Services() []compass.Service {
 	if p := r.services.Load(); p != nil {
 		services := compass.CloneServices(*p)
 		r.applyStatuses(services)
+		if r.cards != nil {
+			if values := r.cards.values.Load(); values != nil {
+				for i := range services {
+					services[i].Metrics = slices.Clone((*values)[services[i].ID])
+				}
+			}
+		}
 		return services
 	}
 	return nil

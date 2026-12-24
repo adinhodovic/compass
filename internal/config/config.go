@@ -30,7 +30,28 @@ type Config struct {
 	HeaderLinks  []LinkConfig       `yaml:"header_links"`
 	FooterLinks  []LinkConfig       `yaml:"footer_links"`
 	Services     ServicesConfig     `yaml:"services"`
+	Metrics      MetricsConfig      `yaml:"metrics"`
 	Status       []StatusConfig     `yaml:"status"`
+}
+
+// MetricsConfig configures the shared Prometheus-compatible query API.
+type MetricsConfig struct {
+	Services   map[string][]MetricField `yaml:"services"`
+	Prometheus PrometheusConfig         `yaml:"prometheus"`
+}
+
+type MetricField struct {
+	Label      string `json:"-" yaml:"label"`
+	Query      string `json:"-" yaml:"query"`
+	ValueLabel string `json:"-" yaml:"value_label,omitempty"`
+	Format     string `json:"-" yaml:"format,omitempty"`
+}
+
+type PrometheusConfig struct {
+	URL             string `yaml:"url"`
+	Timeout         string `yaml:"timeout"`
+	RefreshInterval string `yaml:"refresh_interval"`
+	MaxConcurrency  int    `yaml:"max_concurrency"`
 }
 
 // DebugConfig toggles operator-only routes. Default-on so existing
@@ -555,6 +576,18 @@ func setDefaults(cfg *Config) {
 		cfg.Debug.Enabled = &on
 	}
 	cfg.Assets.Dir = strings.TrimSpace(cfg.Assets.Dir)
+	cfg.Metrics.Prometheus.URL = strings.TrimSpace(cfg.Metrics.Prometheus.URL)
+	if cfg.Metrics.Prometheus.URL != "" {
+		if cfg.Metrics.Prometheus.Timeout == "" {
+			cfg.Metrics.Prometheus.Timeout = "3s"
+		}
+		if cfg.Metrics.Prometheus.RefreshInterval == "" {
+			cfg.Metrics.Prometheus.RefreshInterval = "60s"
+		}
+		if cfg.Metrics.Prometheus.MaxConcurrency == 0 {
+			cfg.Metrics.Prometheus.MaxConcurrency = 4
+		}
+	}
 	for i := range cfg.Services.Sources {
 		cfg.Services.Sources[i].Name = strings.TrimSpace(cfg.Services.Sources[i].Name)
 	}
@@ -606,6 +639,47 @@ func fillEmpty(field *string, value string) {
 // have run before validate so the value-set checks ("must be one of …") see
 // the resolved values.
 func validate(cfg *Config) error {
+	prom := cfg.Metrics.Prometheus
+	for id, fields := range cfg.Metrics.Services {
+		if prom.URL == "" {
+			return fmt.Errorf("metrics.services requires metrics.prometheus.url")
+		}
+		if strings.TrimSpace(id) == "" || len(fields) == 0 {
+			return fmt.Errorf("metrics.services requires a service ID and at least one field")
+		}
+		for i, field := range fields {
+			if strings.TrimSpace(field.Label) == "" || strings.TrimSpace(field.Query) == "" {
+				return fmt.Errorf("metrics.services.%s[%d] requires label and query", id, i)
+			}
+			switch field.Format {
+			case "", "number", "bytes", "percent", "duration":
+			default:
+				return fmt.Errorf(
+					"metrics.services.%s[%d] has unknown format %q",
+					id,
+					i,
+					field.Format,
+				)
+			}
+		}
+	}
+	if prom.URL != "" {
+		u, err := url.ParseRequestURI(prom.URL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return fmt.Errorf("metrics.prometheus.url must be an absolute http(s) URL")
+		}
+		timeout, err := time.ParseDuration(prom.Timeout)
+		if err != nil || timeout <= 0 {
+			return fmt.Errorf("metrics.prometheus.timeout must be a positive duration")
+		}
+		refresh, err := time.ParseDuration(prom.RefreshInterval)
+		if err != nil || refresh <= 0 {
+			return fmt.Errorf("metrics.prometheus.refresh_interval must be a positive duration")
+		}
+		if prom.MaxConcurrency < 1 || prom.MaxConcurrency > 64 {
+			return fmt.Errorf("metrics.prometheus.max_concurrency must be between 1 and 64")
+		}
+	}
 	if cfg.UI.DefaultGroupBy != compass.GroupByTags &&
 		cfg.UI.DefaultGroupBy != compass.GroupBySource {
 		return fmt.Errorf("ui.default_group_by must be tags or source")

@@ -16,6 +16,11 @@ const (
 	SourceTypeTailscale  = "tailscale"
 )
 
+type MetricValue struct {
+	Label string `json:"label" yaml:"label"`
+	Value string `json:"value" yaml:"value"`
+}
+
 type Service struct {
 	ID          string         `json:"id"          yaml:"id"`
 	Name        string         `json:"name"        yaml:"name"`
@@ -29,6 +34,8 @@ type Service struct {
 	Metadata    map[string]any `json:"metadata"    yaml:"metadata"`
 	Links       []Link         `json:"links"       yaml:"links"`
 	Panels      []Panel        `json:"panels"      yaml:"panels"`
+	// Metrics contains only the values for display on this card.
+	Metrics []MetricValue `json:"metrics,omitempty" yaml:"-"`
 	// Status is attached by the registry from configured status providers;
 	// sources never set it, and static config cannot.
 	Status *Status `json:"status,omitempty" yaml:"-"`
@@ -80,6 +87,7 @@ func CloneService(service Service) Service {
 		}
 	}
 	service.Panels = append([]Panel(nil), service.Panels...)
+	service.Metrics = append([]MetricValue(nil), service.Metrics...)
 	if service.Status != nil {
 		status := *service.Status
 		service.Status = &status

@@ -450,3 +450,37 @@ for the full resolution order and remote-cluster setup.
 
 For runtime checks such as `/debug`, `/metrics`, and logs, see
 [Operations](operations.md).
+
+## Prometheus stats on service cards
+
+Use the exact service ID from its detail page URL as a key under
+`metrics.services`. This works with any discovery source, including static
+services. Two cards with the same display name can have different stats.
+No catalog edits are required.
+
+```yaml
+metrics:
+  prometheus:
+    url: http://prometheus:9090/api/v1/query
+    timeout: 3s
+    refresh_interval: 60s
+    max_concurrency: 4
+  services:
+    static-manual-grafana:
+      - label: Availability (1h)
+        query: 'avg_over_time(up{job="grafana"}[1h])'
+        format: percent
+      - label: Version
+        query: 'grafana_build_info{job="grafana"}'
+        value_label: version
+```
+
+The URL is the full instant-query endpoint. The other Prometheus settings
+above show their defaults. Compass refreshes stats independently of discovery.
+Each query should return a scalar or one vector sample. Failed, empty and
+ambiguous results are omitted. Fields appear in configuration order.
+
+Use `number` (default), `percent` (ratio), `bytes` (binary units) or
+`duration` (seconds). Set `value_label` to display a sample label instead.
+Anyone who can view the card can see the returned values. Queries and the
+endpoint stay on the server.
