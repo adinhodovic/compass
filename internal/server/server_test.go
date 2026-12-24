@@ -26,14 +26,16 @@ func (s staticProvider) DroppedServices() []registry.DroppedService {
 	return nil
 }
 func (s staticProvider) DiscoveryExplanations() []registry.ServiceExplanation { return nil }
-func (s staticProvider) StatusProviders() []registry.StatusProviderStatus     { return nil }
+func (s staticProvider) MetricErrors() []string                               { return nil }
+func (p debugProvider) MetricErrors() []string                                { return nil }
+func (s staticProvider) HealthProviders() []registry.HealthProviderState      { return nil }
 
 type debugProvider struct {
 	services     []compass.Service
 	statuses     []registry.SourceStatus
 	dropped      []registry.DroppedService
 	explanations []registry.ServiceExplanation
-	providers    []registry.StatusProviderStatus
+	providers    []registry.HealthProviderState
 }
 
 func (p debugProvider) Services() []compass.Service                { return p.services }
@@ -42,7 +44,7 @@ func (p debugProvider) DroppedServices() []registry.DroppedService { return p.dr
 
 func (p debugProvider) DiscoveryExplanations() []registry.ServiceExplanation { return p.explanations }
 
-func (p debugProvider) StatusProviders() []registry.StatusProviderStatus { return p.providers }
+func (p debugProvider) HealthProviders() []registry.HealthProviderState { return p.providers }
 
 func TestServerRendersHomeAndDetail(t *testing.T) {
 	provider := staticProvider{{
@@ -1152,9 +1154,9 @@ func TestCommandIndexIncludesServiceLaunchFields(t *testing.T) {
 			Name:   "Grafana",
 			URL:    "https://grafana.example.test",
 			Icon:   "https://cdn.example.test/grafana.svg",
-			Status: &compass.Status{Up: true},
+			Health: &compass.Health{Up: true},
 		},
-		{ID: "wiki", Name: "Wiki", Status: &compass.Status{Up: false}},
+		{ID: "wiki", Name: "Wiki", Health: &compass.Health{Up: false}},
 		{ID: "plain", Name: "Plain"},
 	}})
 
@@ -1162,7 +1164,7 @@ func TestCommandIndexIncludesServiceLaunchFields(t *testing.T) {
 		URL      string `json:"url"`
 		IconURL  string `json:"iconURL"`
 		IconText string `json:"iconText"`
-		Status   string `json:"status"`
+		Health   string `json:"health"`
 	}
 	if err := json.Unmarshal([]byte(data), &items); err != nil {
 		t.Fatalf("unmarshal command index: %v", err)
@@ -1171,14 +1173,14 @@ func TestCommandIndexIncludesServiceLaunchFields(t *testing.T) {
 		t.Fatalf("expected 3 items, got %+v", items)
 	}
 	if items[0].URL != "https://grafana.example.test" || items[0].IconURL == "" ||
-		items[0].Status != "up" {
+		items[0].Health != "up" {
 		t.Fatalf("unexpected grafana item: %+v", items[0])
 	}
-	if items[1].URL != "" || items[1].IconText == "" || items[1].Status != "down" {
+	if items[1].URL != "" || items[1].IconText == "" || items[1].Health != "down" {
 		t.Fatalf("unexpected wiki item: %+v", items[1])
 	}
-	if items[2].Status != "" {
-		t.Fatalf("expected no status for unmatched service, got %+v", items[2])
+	if items[2].Health != "" {
+		t.Fatalf("expected no health for unmatched service, got %+v", items[2])
 	}
 }
 

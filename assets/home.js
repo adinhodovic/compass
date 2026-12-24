@@ -1,4 +1,4 @@
-// compassHome backs the services dashboard at "/" — search, tag/source/status
+// compassHome backs the services dashboard at "/" — search, tag/source/health
 // filters, favorites/recents, group-by, and per-group "show more". It is the largest
 // Alpine factory by far; keeping it here isolates that complexity from
 // the smaller per-page factories in factories.js.
@@ -7,7 +7,7 @@ import { storageGet, storageSet, safeJSONParse } from './storage.js';
 import { compassFuse } from './command.js';
 
 const COMPASS_SORT_MODES = ['name', 'favorites'];
-const COMPASS_STATUS_FILTERS = ['up', 'down'];
+const COMPASS_HEALTH_FILTERS = ['up', 'down'];
 const COMPASS_TAG_PICKER_LIMIT_DESKTOP = 30;
 const COMPASS_TAG_PICKER_LIMIT_MOBILE = 10;
 const COMPASS_TAG_SEARCH_RESULTS_LIMIT = 15;
@@ -17,7 +17,7 @@ export function compassHome() {
     q: '',
     tags: [],
     sources: [],
-    statusFilter: '',
+    healthFilter: '',
     tagQuery: '',
     tagPickerOpen: false,
     sourcePickerOpen: false,
@@ -75,8 +75,8 @@ export function compassHome() {
       this.sources = sourceParam
         ? sourceParam.split(',').filter(Boolean)
         : (stored.sources || (stored.source ? [stored.source] : []));
-      const statusParam = url.searchParams.get('status') || stored.status || '';
-      this.statusFilter = COMPASS_STATUS_FILTERS.includes(statusParam) ? statusParam : '';
+      const healthParam = url.searchParams.get('health') || stored.health || '';
+      this.healthFilter = COMPASS_HEALTH_FILTERS.includes(healthParam) ? healthParam : '';
       this.collapsedGroups = safeJSONParse(storageGet(this.storage.collapsed), {});
       const sortParam = url.searchParams.get('sort');
       this.sortMode = COMPASS_SORT_MODES.includes(sortParam) ? sortParam : 'name';
@@ -84,14 +84,14 @@ export function compassHome() {
       this.$watch('q', () => { this.resetGroupShown(); this.persistFilters(); this.syncURL(); });
       this.$watch('tags', () => { this.resetGroupShown(); this.persistFilters(); this.syncURL(); });
       this.$watch('sources', () => { this.resetGroupShown(); this.persistFilters(); this.syncURL(); });
-      this.$watch('statusFilter', () => { this.resetGroupShown(); this.persistFilters(); this.syncURL(); });
+      this.$watch('healthFilter', () => { this.resetGroupShown(); this.persistFilters(); this.syncURL(); });
       this.$watch('favorites', (v) => storageSet(this.storage.favorites, JSON.stringify(v)));
       this.$watch('recents', (v) => storageSet(this.storage.recents, JSON.stringify(v)));
       this.$watch('collapsedGroups', (v) => storageSet(this.storage.collapsed, JSON.stringify(v)));
     },
     persistFilters() {
       storageSet(this.storage.filters, JSON.stringify({
-        q: this.q, tags: this.tags, sources: this.sources, status: this.statusFilter,
+        q: this.q, tags: this.tags, sources: this.sources, health: this.healthFilter,
       }));
     },
     syncURL() {
@@ -102,7 +102,7 @@ export function compassHome() {
       set('q', this.q);
       set('tags', this.tags.join(','));
       set('source', this.sources.join(','));
-      set('status', this.statusFilter);
+      set('health', this.healthFilter);
       set('sort', this.sortMode === 'name' ? '' : this.sortMode);
       history.replaceState(null, '', url);
     },
@@ -130,7 +130,7 @@ export function compassHome() {
       return !!this.collapsedGroups[name];
     },
     hasFilters() {
-      return !!(this.q || this.tags.length || this.sources.length || this.statusFilter);
+      return !!(this.q || this.tags.length || this.sources.length || this.healthFilter);
     },
     toggleFavorite(id) {
       const index = this.favorites.indexOf(id);
@@ -253,7 +253,7 @@ export function compassHome() {
       if (!service) return false;
       if (this.tags.length && !this.tags.some((t) => (service.tags || []).includes(t))) return false;
       if (this.sources.length && !this.sources.includes(service.sourceID)) return false;
-      if (this.statusFilter && service.status !== this.statusFilter) return false;
+      if (this.healthFilter && service.health !== this.healthFilter) return false;
       if (!this.q) return true;
       const ids = this.searchResultIDs();
       return ids ? ids.has(id) : this.serviceMatchesText(service);
@@ -295,7 +295,7 @@ export function compassHome() {
       return services.map((s) => s.id);
     },
     filteredGroupIDs(ids) {
-      const key = JSON.stringify({ q: this.q, tags: this.tags, sources: this.sources, status: this.statusFilter, sort: this.sortMode, favorites: this.favorites });
+      const key = JSON.stringify({ q: this.q, tags: this.tags, sources: this.sources, health: this.healthFilter, sort: this.sortMode, favorites: this.favorites });
       const groupKey = ids.join(' ');
       if (this.groupCache.key !== key) {
         this.groupCache = { key, values: new Map() };
@@ -328,7 +328,7 @@ export function compassHome() {
       this.q = '';
       this.tags = [];
       this.sources = [];
-      this.statusFilter = '';
+      this.healthFilter = '';
       this.resetGroupShown();
     },
     focusSearch(event) {

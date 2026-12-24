@@ -22,28 +22,28 @@ func renderPath(t *testing.T, handler http.Handler, path string) string {
 	return resp.Body.String()
 }
 
-func TestServerRendersServiceStatus(t *testing.T) {
+func TestServerRendersServiceHealth(t *testing.T) {
 	checked := time.Now().Add(-time.Minute)
 	services := []compass.Service{
 		{
 			ID: "grafana", Name: "Grafana", URL: "https://grafana.home", Source: "manual",
-			Status: &compass.Status{Up: true, Provider: "blackbox", CheckedAt: checked},
+			Health: &compass.Health{Up: true, Provider: "blackbox", CheckedAt: checked},
 		},
 		{
 			ID: "plex", Name: "Plex", URL: "https://plex.home", Source: "manual",
-			Status: &compass.Status{Up: false, Provider: "blackbox", CheckedAt: checked},
+			Health: &compass.Health{Up: false, Provider: "blackbox", CheckedAt: checked},
 		},
 		{ID: "docs", Name: "Docs", URL: "https://docs.home", Source: "manual"},
 	}
 	handler := New(config.Config{}, debugProvider{
 		services: services,
-		providers: []registry.StatusProviderStatus{
+		providers: []registry.HealthProviderState{
 			{Name: "blackbox", Type: "prometheus", LastChecked: checked, Checks: 4, Matched: 2},
 			{
 				Name:        "gatus",
 				Type:        "gatus",
 				LastChecked: checked,
-				Error:       "status gatus: request: status 502",
+				Error:       "health gatus: request: status 502",
 			},
 		},
 	}, discardLogger())
@@ -54,16 +54,16 @@ func TestServerRendersServiceStatus(t *testing.T) {
 		`<span class="status size-2 shrink-0 status-error ring-4 ring-error/25" role="img" aria-label="Down · blackbox · checked 1m ago"></span>`,
 		`aria-hidden="true"></span>1 up</span>`,
 		`font-medium text-error"><span class="status size-2 status-error" aria-hidden="true"></span>1 down</span>`,
-		`x-on:click="statusFilter = 'down'"`,
-		`"status":"up"`,
-		`"status":"down"`,
+		`x-on:click="healthFilter = 'down'"`,
+		`"health":"up"`,
+		`"health":"down"`,
 	} {
 		if !strings.Contains(home, want) {
 			t.Fatalf("expected home to contain %q", want)
 		}
 	}
 	if got := strings.Count(home, `class="status size-2 shrink`); got != 2 {
-		t.Fatalf("expected exactly 2 card status dots (Docs has none), got %d", got)
+		t.Fatalf("expected exactly 2 card health dots (Docs has none), got %d", got)
 	}
 
 	plex := renderPath(t, handler, "/services/plex")
@@ -72,7 +72,7 @@ func TestServerRendersServiceStatus(t *testing.T) {
 		`status-error ring-4 ring-error/25" role="img" aria-label="Down · blackbox · checked 1m ago"`,
 	) ||
 		!strings.Contains(plex, "font-medium text-error") {
-		t.Fatal("expected detail page to show a down dot by the title and a status line")
+		t.Fatal("expected detail page to show a down dot by the title and a health line")
 	}
 	if docs := renderPath(t, handler, "/services/docs"); strings.Contains(docs, "· checked") {
 		t.Fatal("expected no status badge for a service without status")
@@ -80,9 +80,9 @@ func TestServerRendersServiceStatus(t *testing.T) {
 
 	debug := renderPath(t, handler, "/debug")
 	for _, want := range []string{
-		`Status providers`,
+		`>Monitoring</h2>`,
 		`4 checks · 2 matched services`,
-		`status gatus: request: status 502`,
+		`health gatus: request: status 502`,
 	} {
 		if !strings.Contains(debug, want) {
 			t.Fatalf("expected debug page to contain %q", want)
@@ -90,20 +90,38 @@ func TestServerRendersServiceStatus(t *testing.T) {
 	}
 }
 
-func TestServerHidesStatusUIWithoutStatus(t *testing.T) {
+func TestServerHidesHealthUIWithoutHealth(t *testing.T) {
 	handler := New(config.Config{}, debugProvider{services: []compass.Service{
 		{ID: "grafana", Name: "Grafana", URL: "https://grafana.home", Source: "manual"},
 	}}, discardLogger())
 
 	home := renderPath(t, handler, "/services")
 	if strings.Contains(home, " down</span>") ||
-		strings.Contains(home, `x-on:click="statusFilter = 'down'"`) {
-		t.Fatal("expected no status summary or filter when no service has status")
+		strings.Contains(home, `x-on:click="healthFilter = 'down'"`) {
+		t.Fatal("expected no health summary or filter when no service has health")
 	}
 	if !strings.Contains(home, "<p>1 service across 1 tag</p>") {
 		t.Fatal("expected the plain service count sentence")
 	}
-	if strings.Contains(renderPath(t, handler, "/debug"), "Status providers") {
-		t.Fatal("expected no status providers section without providers")
+	if strings.Contains(renderPath(t, handler, "/debug"), ">Monitoring</h2>") {
+		t.Fatal("expected no monitoring section without providers")
+	}
+}
+
+func TestServiceMetricsCardLimit(t *testing.T) {
+	svc := compass.Service{ID: "app", Name: "App", URL: "https://app.home", Source: "manual"}
+	for _, title := range []string{"First", "Second", "Third", "FourthMetric", "FifthMetric"} {
+		svc.Metrics = append(svc.Metrics, compass.MetricValue{Label: title, Value: "42"})
+	}
+	handler := New(
+		config.Config{},
+		debugProvider{services: []compass.Service{svc}},
+		discardLogger(),
+	)
+	home := renderPath(t, handler, "/services")
+	detail := renderPath(t, handler, "/services/app")
+	if !strings.Contains(home, "FourthMetric") || strings.Contains(home, "FifthMetric") ||
+		!strings.Contains(detail, "FifthMetric") {
+		t.Fatal("expected four metrics on home and all five on detail")
 	}
 }

@@ -36,15 +36,15 @@ type Service struct {
 	Panels      []Panel        `json:"panels"      yaml:"panels"`
 	// Metrics contains only the values for display on this card.
 	Metrics []MetricValue `json:"metrics,omitempty" yaml:"-"`
-	// Status is attached by the registry from configured status providers;
+	// Health is attached by the registry from configured health providers;
 	// sources never set it, and static config cannot.
-	Status *Status `json:"status,omitempty" yaml:"-"`
+	Health *Health `json:"health,omitempty" yaml:"-"`
 }
 
-// Status is a service's up/down state as reported by an external
+// Health is a service's up/down state as reported by an external
 // monitoring system (Prometheus, Gatus, ...). Nil means no provider
 // matched the service.
-type Status struct {
+type Health struct {
 	Up        bool      `json:"up"`
 	Provider  string    `json:"provider"`
 	CheckedAt time.Time `json:"checked_at"`
@@ -88,9 +88,9 @@ func CloneService(service Service) Service {
 	}
 	service.Panels = append([]Panel(nil), service.Panels...)
 	service.Metrics = append([]MetricValue(nil), service.Metrics...)
-	if service.Status != nil {
-		status := *service.Status
-		service.Status = &status
+	if service.Health != nil {
+		health := *service.Health
+		service.Health = &health
 	}
 	if service.Metadata != nil {
 		service.Metadata = cloneMetadata(service.Metadata)

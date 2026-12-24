@@ -11,17 +11,17 @@ import (
 
 	"github.com/adinhodovic/compass/internal/compass"
 	"github.com/adinhodovic/compass/internal/config"
+	"github.com/adinhodovic/compass/internal/health"
 	"github.com/adinhodovic/compass/internal/source"
-	"github.com/adinhodovic/compass/internal/status"
 )
 
-// statusServer serves body until fail is set, then returns 500.
-type statusServer struct {
+// healthServer serves body until fail is set, then returns 500.
+type healthServer struct {
 	body string
 	fail atomic.Bool
 }
 
-func newStatusProvider(t *testing.T, name string, srv *statusServer) *status.Provider {
+func newHealthProvider(t *testing.T, name string, srv *healthServer) *health.Provider {
 	t.Helper()
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if srv.fail.Load() {
@@ -31,17 +31,19 @@ func newStatusProvider(t *testing.T, name string, srv *statusServer) *status.Pro
 		_, _ = w.Write([]byte(srv.body))
 	}))
 	t.Cleanup(ts.Close)
-	return status.New(config.StatusConfig{
-		Type:     config.StatusTypeJSON,
+	return health.New(config.MonitoringConfig{
+		Type:     config.MonitoringTypeJSON,
 		Name:     name,
-		Endpoint: ts.URL,
 		Interval: "1h",
-		Service:  "key",
-		Up:       "up",
+		Health: &config.MonitoringHealthConfig{
+			Endpoint: ts.URL,
+			Service:  "key",
+			Up:       "up",
+		},
 	}, ts.Client())
 }
 
-func statusRegistry(t *testing.T, services []compass.Service, opts ...Option) *Registry {
+func healthRegistry(t *testing.T, services []compass.Service, opts ...Option) *Registry {
 	t.Helper()
 	entries := []source.Entry{{Source: quickSource{name: "manual", services: services}}}
 	reg := NewFromEntries(entries, nil, nil, append(opts, WithLoadTimeout(time.Second))...)
@@ -51,15 +53,15 @@ func statusRegistry(t *testing.T, services []compass.Service, opts ...Option) *R
 	return reg
 }
 
-func statusByName(services []compass.Service) map[string]*compass.Status {
-	out := make(map[string]*compass.Status, len(services))
+func healthByName(services []compass.Service) map[string]*compass.Health {
+	out := make(map[string]*compass.Health, len(services))
 	for _, s := range services {
-		out[s.Name] = s.Status
+		out[s.Name] = s.Health
 	}
 	return out
 }
 
-func TestServicesMatchStatusByShape(t *testing.T) {
+func TestServicesMatchHealthByShape(t *testing.T) {
 	services := []compass.Service{
 		{Name: "Grafana", URL: "https://grafana.home/dashboards"},
 		{Name: "Plex", URL: "https://plex.home"},
@@ -116,13 +118,13 @@ func TestServicesMatchStatusByShape(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			p := newStatusProvider(t, "mon", &statusServer{body: tt.body})
-			got := statusByName(statusRegistry(t, services, WithStatusProviders(p)).Services())
+			p := newHealthProvider(t, "mon", &healthServer{body: tt.body})
+			got := healthByName(healthRegistry(t, services, WithHealthProviders(p)).Services())
 			for name, want := range tt.want {
 				st := got[name]
 				switch {
 				case want == nil && st != nil:
-					t.Errorf("%s: expected no status, got %+v", name, st)
+					t.Errorf("%s: expected no health, got %+v", name, st)
 				case want != nil && st == nil:
 					t.Errorf("%s: expected status up=%v, got none", name, *want)
 				case want != nil && (st.Up != *want || st.Provider != "mon" || st.CheckedAt.IsZero()):
@@ -133,17 +135,17 @@ func TestServicesMatchStatusByShape(t *testing.T) {
 	}
 }
 
-func TestFirstMatchingStatusProviderWins(t *testing.T) {
-	first := newStatusProvider(t, "first",
-		&statusServer{body: `[{"key":"a.home","up":false}]`})
-	second := newStatusProvider(t, "second",
-		&statusServer{body: `[{"key":"a.home","up":true},{"key":"b.home","up":true}]`})
-	reg := statusRegistry(t, []compass.Service{
+func TestFirstMatchingHealthProviderWins(t *testing.T) {
+	first := newHealthProvider(t, "first",
+		&healthServer{body: `[{"key":"a.home","up":false}]`})
+	second := newHealthProvider(t, "second",
+		&healthServer{body: `[{"key":"a.home","up":true},{"key":"b.home","up":true}]`})
+	reg := healthRegistry(t, []compass.Service{
 		{Name: "A", URL: "https://a.home"},
 		{Name: "B", URL: "https://b.home"},
-	}, WithStatusProviders(first, second))
+	}, WithHealthProviders(first, second))
 
-	got := statusByName(reg.Services())
+	got := healthByName(reg.Services())
 	if got["A"].Provider != "first" || got["A"].Up {
 		t.Fatalf("expected A down from first, got %+v", got["A"])
 	}
@@ -152,62 +154,62 @@ func TestFirstMatchingStatusProviderWins(t *testing.T) {
 	}
 }
 
-func TestFailedStatusRefreshKeepsLastSnapshot(t *testing.T) {
-	srv := &statusServer{body: `[{"key":"a.home","up":true}]`}
-	p := newStatusProvider(t, "mon", srv)
-	reg := statusRegistry(t, []compass.Service{{Name: "A", URL: "https://a.home"}},
-		WithStatusProviders(p))
+func TestFailedHealthRefreshKeepsLastSnapshot(t *testing.T) {
+	srv := &healthServer{body: `[{"key":"a.home","up":true}]`}
+	p := newHealthProvider(t, "mon", srv)
+	reg := healthRegistry(t, []compass.Service{{Name: "A", URL: "https://a.home"}},
+		WithHealthProviders(p))
 
 	srv.fail.Store(true)
 	if err := reg.Refresh(context.Background()); err != nil {
 		t.Fatalf("refresh: %v", err)
 	}
-	if st := statusByName(reg.Services())["A"]; st == nil || !st.Up {
-		t.Fatalf("expected last good status to survive a failed fetch, got %+v", st)
+	if st := healthByName(reg.Services())["A"]; st == nil || !st.Up {
+		t.Fatalf("expected last good health to survive a failed fetch, got %+v", st)
 	}
-	providers := reg.StatusProviders()
+	providers := reg.HealthProviders()
 	if len(providers) != 1 || providers[0].Error == "" || providers[0].Matched != 1 ||
 		providers[0].Checks != 1 || providers[0].LastChecked.IsZero() {
-		t.Fatalf("unexpected provider status: %+v", providers)
+		t.Fatalf("unexpected provider state: %+v", providers)
 	}
 
 	srv.fail.Store(false)
 	if err := reg.Refresh(context.Background()); err != nil {
 		t.Fatalf("refresh: %v", err)
 	}
-	if providers := reg.StatusProviders(); providers[0].Error != "" {
+	if providers := reg.HealthProviders(); providers[0].Error != "" {
 		t.Fatalf("expected error cleared after success, got %+v", providers[0])
 	}
 }
 
-func TestServicesStatusIsNotShared(t *testing.T) {
-	p := newStatusProvider(t, "mon",
-		&statusServer{body: `[{"key":"a.home","up":true}]`})
-	reg := statusRegistry(t, []compass.Service{{Name: "A", URL: "https://a.home"}},
-		WithStatusProviders(p))
+func TestServicesHealthIsNotShared(t *testing.T) {
+	p := newHealthProvider(t, "mon",
+		&healthServer{body: `[{"key":"a.home","up":true}]`})
+	reg := healthRegistry(t, []compass.Service{{Name: "A", URL: "https://a.home"}},
+		WithHealthProviders(p))
 
 	first := reg.Services()
-	first[0].Status.Up = false
-	if second := reg.Services(); !second[0].Status.Up {
-		t.Fatal("mutating a returned Status leaked into the registry")
+	first[0].Health.Up = false
+	if second := reg.Services(); !second[0].Health.Up {
+		t.Fatal("mutating a returned Health leaked into the registry")
 	}
 }
 
-func TestDiscoveryExplanationsDescribeStatusMatch(t *testing.T) {
-	p := newStatusProvider(t, "mon",
-		&statusServer{body: `[{"key":"a.home:8080","up":false}]`})
-	reg := statusRegistry(t, []compass.Service{
+func TestDiscoveryExplanationsDescribeHealthMatch(t *testing.T) {
+	p := newHealthProvider(t, "mon",
+		&healthServer{body: `[{"key":"a.home:8080","up":false}]`})
+	reg := healthRegistry(t, []compass.Service{
 		{ID: "a", Name: "A", URL: "http://a.home:8080"},
 		{ID: "b", Name: "B", URL: "https://b.home"},
-	}, WithStatusProviders(p))
+	}, WithHealthProviders(p))
 
 	steps := map[string][]string{}
 	for _, explanation := range reg.DiscoveryExplanations() {
 		steps[explanation.ID] = explanation.Steps
 	}
 	want := map[string]string{
-		"a": `Status: down, reported by mon (matched host "a.home:8080")`,
-		"b": `No status: no check matched host "b.home", name "b"`,
+		"a": `Health: down, reported by mon (matched host "a.home:8080")`,
+		"b": `No health: no check matched host "b.home", name "b"`,
 	}
 	for id, step := range want {
 		got := steps[id]
@@ -217,12 +219,12 @@ func TestDiscoveryExplanationsDescribeStatusMatch(t *testing.T) {
 	}
 }
 
-func TestRegistryWithoutStatusProviders(t *testing.T) {
-	reg := statusRegistry(t, []compass.Service{{ID: "a", Name: "A", URL: "https://a.home"}})
-	if st := reg.Services()[0].Status; st != nil {
-		t.Fatalf("expected nil status without providers, got %+v", st)
+func TestRegistryWithoutHealthProviders(t *testing.T) {
+	reg := healthRegistry(t, []compass.Service{{ID: "a", Name: "A", URL: "https://a.home"}})
+	if st := reg.Services()[0].Health; st != nil {
+		t.Fatalf("expected nil health without providers, got %+v", st)
 	}
-	if providers := reg.StatusProviders(); len(providers) != 0 {
+	if providers := reg.HealthProviders(); len(providers) != 0 {
 		t.Fatalf("expected no providers, got %+v", providers)
 	}
 	for _, explanation := range reg.DiscoveryExplanations() {

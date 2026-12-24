@@ -30,28 +30,7 @@ type Config struct {
 	HeaderLinks  []LinkConfig       `yaml:"header_links"`
 	FooterLinks  []LinkConfig       `yaml:"footer_links"`
 	Services     ServicesConfig     `yaml:"services"`
-	Metrics      MetricsConfig      `yaml:"metrics"`
-	Status       []StatusConfig     `yaml:"status"`
-}
-
-// MetricsConfig configures the shared Prometheus-compatible query API.
-type MetricsConfig struct {
-	Services   map[string][]MetricField `yaml:"services"`
-	Prometheus PrometheusConfig         `yaml:"prometheus"`
-}
-
-type MetricField struct {
-	Label      string `json:"-" yaml:"label"`
-	Query      string `json:"-" yaml:"query"`
-	ValueLabel string `json:"-" yaml:"value_label,omitempty"`
-	Format     string `json:"-" yaml:"format,omitempty"`
-}
-
-type PrometheusConfig struct {
-	URL             string `yaml:"url"`
-	Timeout         string `yaml:"timeout"`
-	RefreshInterval string `yaml:"refresh_interval"`
-	MaxConcurrency  int    `yaml:"max_concurrency"`
+	Monitoring   []MonitoringConfig `yaml:"monitoring"`
 }
 
 // DebugConfig toggles operator-only routes. Default-on so existing
@@ -467,30 +446,45 @@ type MappingConfig struct {
 	Fields    map[string]string `yaml:"fields"`
 }
 
-// Status provider types. "json" is the generic provider every entry runs
-// as; the others are presets that setDefaults expands into json form.
+// Monitoring types. "json" is the generic form every entry runs as; the
+// others are presets that setDefaults expands into json form.
 const (
-	StatusTypeJSON       = "json"
-	StatusTypePrometheus = "prometheus"
-	StatusTypeGatus      = "gatus"
+	MonitoringTypeJSON       = "json"
+	MonitoringTypePrometheus = "prometheus"
+	MonitoringTypeGatus      = "gatus"
 )
 
-// StatusConfig is one entry under `status:`. Every entry fetches a JSON
-// endpoint and reads each check's service and up value with gjson paths;
-// the prometheus and gatus types fill in the endpoint and paths, and any
-// path set explicitly wins.
-type StatusConfig struct {
+// MonitoringConfig is one entry under `monitoring:`, a connection to an
+// external monitoring system. Its health block turns the system's checks
+// into service status dots.
+type MonitoringConfig struct {
 	Type string `yaml:"type"`
 	Name string `yaml:"name"`
 	// URL is the Prometheus or Gatus root for presets, or the JSON
 	// endpoint itself for type json.
-	URL string `yaml:"url"`
-	// Query is the PromQL instant query for type prometheus. Defaults to
-	// probe_success (blackbox exporter).
-	Query   string            `yaml:"query"`
+	URL     string            `yaml:"url"`
 	Headers map[string]string `yaml:"headers"`
 	// Interval between fetches. Defaults to 30s.
-	Interval string `yaml:"interval"`
+	Interval string                   `yaml:"interval"`
+	Metrics  map[string][]MetricField `yaml:"metrics"`
+	Health   *MonitoringHealthConfig  `yaml:"health"`
+}
+
+// MetricField selects one display value from a Prometheus instant query.
+type MetricField struct {
+	Title  string `yaml:"title"`
+	Query  string `yaml:"query"`
+	Label  string `yaml:"label"`
+	Format string `yaml:"format"`
+}
+
+// MonitoringHealthConfig reads each check's service and up value with
+// gjson paths; the prometheus and gatus types fill in the endpoint and
+// paths, and any path set explicitly wins.
+type MonitoringHealthConfig struct {
+	// Query is the PromQL instant query for type prometheus. Defaults to
+	// probe_success (blackbox exporter).
+	Query string `yaml:"query"`
 	// Items is the gjson path to the array of checks; empty means the
 	// response root.
 	Items string `yaml:"items"`
@@ -499,7 +493,7 @@ type StatusConfig struct {
 	Service string `yaml:"service"`
 	// Up is the gjson path, within a check, to its result.
 	Up string `yaml:"up"`
-	// Endpoint is the URL actually fetched, derived from URL by
+	// Endpoint is the URL actually fetched, derived from the entry's URL by
 	// setDefaults. Not configurable.
 	Endpoint string `yaml:"-"`
 }
@@ -576,56 +570,48 @@ func setDefaults(cfg *Config) {
 		cfg.Debug.Enabled = &on
 	}
 	cfg.Assets.Dir = strings.TrimSpace(cfg.Assets.Dir)
-	cfg.Metrics.Prometheus.URL = strings.TrimSpace(cfg.Metrics.Prometheus.URL)
-	if cfg.Metrics.Prometheus.URL != "" {
-		if cfg.Metrics.Prometheus.Timeout == "" {
-			cfg.Metrics.Prometheus.Timeout = "3s"
-		}
-		if cfg.Metrics.Prometheus.RefreshInterval == "" {
-			cfg.Metrics.Prometheus.RefreshInterval = "60s"
-		}
-		if cfg.Metrics.Prometheus.MaxConcurrency == 0 {
-			cfg.Metrics.Prometheus.MaxConcurrency = 4
-		}
-	}
 	for i := range cfg.Services.Sources {
 		cfg.Services.Sources[i].Name = strings.TrimSpace(cfg.Services.Sources[i].Name)
 	}
-	for i := range cfg.Status {
-		setStatusDefaults(&cfg.Status[i])
+	for i := range cfg.Monitoring {
+		setMonitoringDefaults(&cfg.Monitoring[i])
 	}
 }
 
-// setStatusDefaults expands preset types into the generic json form. Only
-// empty fields are filled, so a preset entry can override any path.
-func setStatusDefaults(st *StatusConfig) {
-	st.Type = strings.ToLower(strings.TrimSpace(st.Type))
-	if st.Type == "" {
-		st.Type = StatusTypeJSON
+// setMonitoringDefaults expands preset types into the generic json form.
+// Only empty fields are filled, so a preset entry can override any path.
+func setMonitoringDefaults(m *MonitoringConfig) {
+	m.Type = strings.ToLower(strings.TrimSpace(m.Type))
+	if m.Type == "" {
+		m.Type = MonitoringTypeJSON
 	}
-	st.Name = strings.TrimSpace(st.Name)
-	if st.Name == "" {
-		st.Name = st.Type
+	m.Name = strings.TrimSpace(m.Name)
+	if m.Name == "" {
+		m.Name = m.Type
 	}
-	if st.Interval == "" {
-		st.Interval = "30s"
+	if m.Interval == "" {
+		m.Interval = "30s"
 	}
-	st.URL = strings.TrimSpace(st.URL)
-	base := strings.TrimRight(st.URL, "/")
-	switch st.Type {
-	case StatusTypePrometheus:
+	m.URL = strings.TrimSpace(m.URL)
+	st := m.Health
+	if st == nil {
+		return
+	}
+	base := strings.TrimRight(m.URL, "/")
+	switch m.Type {
+	case MonitoringTypePrometheus:
 		fillEmpty(&st.Query, "probe_success")
 		st.Endpoint = base + "/api/v1/query?query=" + url.QueryEscape(st.Query)
 		fillEmpty(&st.Items, "data.result")
 		fillEmpty(&st.Service, "metric.instance")
 		fillEmpty(&st.Up, "value.1")
-	case StatusTypeGatus:
+	case MonitoringTypeGatus:
 		st.Endpoint = base + "/api/v1/endpoints/statuses"
 		// Gatus lists results oldest first; read the newest one.
 		fillEmpty(&st.Service, "results.@reverse.0.hostname")
 		fillEmpty(&st.Up, "results.@reverse.0.success")
 	default:
-		st.Endpoint = st.URL
+		st.Endpoint = m.URL
 	}
 }
 
@@ -639,47 +625,6 @@ func fillEmpty(field *string, value string) {
 // have run before validate so the value-set checks ("must be one of …") see
 // the resolved values.
 func validate(cfg *Config) error {
-	prom := cfg.Metrics.Prometheus
-	for id, fields := range cfg.Metrics.Services {
-		if prom.URL == "" {
-			return fmt.Errorf("metrics.services requires metrics.prometheus.url")
-		}
-		if strings.TrimSpace(id) == "" || len(fields) == 0 {
-			return fmt.Errorf("metrics.services requires a service ID and at least one field")
-		}
-		for i, field := range fields {
-			if strings.TrimSpace(field.Label) == "" || strings.TrimSpace(field.Query) == "" {
-				return fmt.Errorf("metrics.services.%s[%d] requires label and query", id, i)
-			}
-			switch field.Format {
-			case "", "number", "bytes", "percent", "duration":
-			default:
-				return fmt.Errorf(
-					"metrics.services.%s[%d] has unknown format %q",
-					id,
-					i,
-					field.Format,
-				)
-			}
-		}
-	}
-	if prom.URL != "" {
-		u, err := url.ParseRequestURI(prom.URL)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return fmt.Errorf("metrics.prometheus.url must be an absolute http(s) URL")
-		}
-		timeout, err := time.ParseDuration(prom.Timeout)
-		if err != nil || timeout <= 0 {
-			return fmt.Errorf("metrics.prometheus.timeout must be a positive duration")
-		}
-		refresh, err := time.ParseDuration(prom.RefreshInterval)
-		if err != nil || refresh <= 0 {
-			return fmt.Errorf("metrics.prometheus.refresh_interval must be a positive duration")
-		}
-		if prom.MaxConcurrency < 1 || prom.MaxConcurrency > 64 {
-			return fmt.Errorf("metrics.prometheus.max_concurrency must be between 1 and 64")
-		}
-	}
 	if cfg.UI.DefaultGroupBy != compass.GroupByTags &&
 		cfg.UI.DefaultGroupBy != compass.GroupBySource {
 		return fmt.Errorf("ui.default_group_by must be tags or source")
@@ -764,7 +709,7 @@ func validate(cfg *Config) error {
 			}
 		}
 	}
-	if err := validateStatus(cfg.Status); err != nil {
+	if err := validateMonitoring(cfg.Monitoring); err != nil {
 		return err
 	}
 	for _, pattern := range cfg.Services.Filters.ExcludeURLPatterns {
@@ -783,35 +728,74 @@ func validate(cfg *Config) error {
 	return nil
 }
 
-func validateStatus(entries []StatusConfig) error {
+func validateMonitoring(entries []MonitoringConfig) error {
 	seen := map[string]struct{}{}
-	for i, st := range entries {
-		field := fmt.Sprintf("status[%d]", i)
-		switch st.Type {
-		case StatusTypeJSON, StatusTypePrometheus, StatusTypeGatus:
+	for i, m := range entries {
+		field := fmt.Sprintf("monitoring[%d]", i)
+		switch m.Type {
+		case MonitoringTypeJSON, MonitoringTypePrometheus, MonitoringTypeGatus:
 		default:
-			return fmt.Errorf("%s: type must be json, prometheus, or gatus, got %q", field, st.Type)
+			return fmt.Errorf("%s: type must be json, prometheus, or gatus, got %q", field, m.Type)
 		}
-		if _, ok := seen[st.Name]; ok {
-			return fmt.Errorf("%s: duplicate status name %q", field, st.Name)
+		if _, ok := seen[m.Name]; ok {
+			return fmt.Errorf("%s: duplicate monitoring name %q", field, m.Name)
 		}
-		seen[st.Name] = struct{}{}
-		if u, err := url.Parse(st.URL); err != nil ||
+		seen[m.Name] = struct{}{}
+		if u, err := url.Parse(m.URL); err != nil ||
 			(u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			return fmt.Errorf("%s: url must be an http(s) URL", field)
 		}
-		if d, err := time.ParseDuration(st.Interval); err != nil || d <= 0 {
+		if d, err := time.ParseDuration(m.Interval); err != nil || d <= 0 {
 			return fmt.Errorf(
 				"%s: interval must be a positive duration, got %q",
 				field,
-				st.Interval,
+				m.Interval,
 			)
 		}
-		if strings.TrimSpace(st.Service) == "" {
-			return fmt.Errorf("%s: service is required for type json", field)
+		if len(m.Metrics) > 0 {
+			if m.Type != MonitoringTypePrometheus {
+				return fmt.Errorf("%s: metrics require type prometheus", field)
+			}
+			for key, fields := range m.Metrics {
+				if strings.TrimSpace(key) == "" || len(fields) == 0 {
+					return fmt.Errorf("%s: metrics require a service key and fields", field)
+				}
+				for i, f := range fields {
+					if strings.TrimSpace(f.Title) == "" || strings.TrimSpace(f.Query) == "" {
+						return fmt.Errorf(
+							"%s.metrics[%q][%d]: title and query are required",
+							field,
+							key,
+							i,
+						)
+					}
+					switch f.Format {
+					case "", "number", "percent", "bytes", "duration":
+					default:
+						return fmt.Errorf("%s.metrics[%q][%d]: invalid format", field, key, i)
+					}
+					if f.Label != "" && f.Format != "" {
+						return fmt.Errorf(
+							"%s.metrics[%q][%d]: choose label or format",
+							field,
+							key,
+							i,
+						)
+					}
+				}
+			}
+			if m.Health == nil {
+				continue
+			}
 		}
-		if strings.TrimSpace(st.Up) == "" {
-			return fmt.Errorf("%s: up is required for type json", field)
+		if m.Health == nil {
+			return fmt.Errorf("%s: health is required", field)
+		}
+		if strings.TrimSpace(m.Health.Service) == "" {
+			return fmt.Errorf("%s: health.service is required for type json", field)
+		}
+		if strings.TrimSpace(m.Health.Up) == "" {
+			return fmt.Errorf("%s: health.up is required for type json", field)
 		}
 	}
 	return nil

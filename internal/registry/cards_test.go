@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,6 +17,9 @@ import (
 
 func TestCardOverrides(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer test" || r.URL.Path != "/api/v1/query" {
+			t.Error("wrong monitoring request")
+		}
 		switch r.URL.Query().Get("query") {
 		case "zero_query":
 			_, _ = fmt.Fprint(
@@ -42,22 +46,27 @@ func TestCardOverrides(t *testing.T) {
 		nil,
 		nil,
 		WithPrometheusMetrics(
-			server.URL,
-			time.Second,
-			time.Minute,
-			2,
-			map[string][]config.MetricField{
-				"one": {
-					{Label: "Count", Query: "zero_query"},
-					{Label: "Hidden", Query: "many"},
-					{Label: "Failed", Query: "bad"},
-					{Label: "Version", Query: "info_query", ValueLabel: "version"},
+			config.MonitoringConfig{
+				URL:      server.URL,
+				Interval: "1m",
+				Headers:  map[string]string{"Authorization": "Bearer test"},
+				Metrics: map[string][]config.MetricField{
+					"app": {
+						{Title: "Count", Query: "zero_query"},
+						{Title: "Hidden", Query: "many"},
+						{Title: "Failed", Query: "bad"},
+						{Title: "Version", Query: "info_query", Label: "version"},
+					},
 				},
 			},
+			server.Client(),
 		),
 	)
-	r.services.Store(&[]compass.Service{{ID: "one", Name: "App"}, {ID: "two", Name: "App"}})
-	r.refreshCards(t.Context())
+	r.services.Store(&[]compass.Service{{ID: "one", Name: "App"}, {ID: "two", Name: "Other"}})
+	r.refreshCards(t.Context(), r.cards[0])
+	if len(r.MetricErrors()) != 2 {
+		t.Fatal(r.MetricErrors())
+	}
 	services := r.Services()
 	want := []compass.MetricValue{{Label: "Count", Value: "0"}, {Label: "Version", Value: "v2"}}
 	if !slices.Equal(services[0].Metrics, want) || len(services[1].Metrics) != 0 {
@@ -82,5 +91,90 @@ func TestCardFormats(t *testing.T) {
 		if got := formatMetricNumber(tc.value, tc.format); got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.format, got, tc.want)
 		}
+	}
+}
+
+func TestMetricRecovery(t *testing.T) {
+	var failed atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if failed.Load() && req.URL.Query().Get("query") == "first" {
+			w.WriteHeader(503)
+			return
+		}
+		value := "1"
+		if failed.Load() {
+			value = "2"
+		}
+		_, _ = fmt.Fprintf(
+			w,
+			`{"status":"success","data":{"resultType":"scalar","result":[1,"%s"]}}`,
+			value,
+		)
+	}))
+	defer server.Close()
+	cfg := config.MonitoringConfig{
+		Name:     "prom",
+		URL:      server.URL,
+		Interval: "1m",
+		Metrics: map[string][]config.MetricField{
+			"zapp.home": {
+				{Title: "One", Query: "first"},
+				{Title: "Two", Query: "second"},
+			},
+			"https://zapp.home/sub": {{Title: "Sub", Query: "second"}},
+			"missing":               {{Title: "Absent", Query: "first"}},
+		},
+	}
+	r := NewFromEntries(nil, nil, nil, WithPrometheusMetrics(cfg, server.Client()))
+	r.services.Store(
+		&[]compass.Service{{URL: "https://ZAPP.home:443"}, {URL: "https://zapp.home/sub/"}},
+	)
+	r.refreshCards(t.Context(), r.cards[0])
+	failed.Store(true)
+	r.refreshCards(t.Context(), r.cards[0])
+	got := r.Services()
+	if len(got[0].Metrics) != 2 || got[0].Metrics[0].Value != "1" ||
+		got[0].Metrics[1].Value != "2" ||
+		got[1].Metrics[0].Label != "Sub" {
+		t.Fatalf("unexpected values: %+v", got)
+	}
+	errs := strings.Join(r.MetricErrors(), " ")
+	if !strings.Contains(errs, "503") || !strings.Contains(errs, "matches no service") {
+		t.Fatal(errs)
+	}
+	failed.Store(false)
+	r.refreshCards(t.Context(), r.cards[0])
+	if len(r.MetricErrors()) != 1 {
+		t.Fatal(r.MetricErrors())
+	}
+}
+
+func TestMetricStartup(t *testing.T) {
+	requested := make(chan struct{}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		requested <- struct{}{}
+		w.WriteHeader(503)
+	}))
+	defer server.Close()
+	cfg := config.MonitoringConfig{
+		URL:      server.URL,
+		Interval: "1h",
+		Metrics:  map[string][]config.MetricField{"app": {{Title: "Count", Query: "up"}}},
+	}
+	r := NewFromEntries(nil, nil, nil, WithPrometheusMetrics(cfg, server.Client()))
+	r.services.Store(&[]compass.Service{{Name: "app"}})
+	if _, err := r.Load(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-requested:
+		t.Fatal("Load ran metric queries")
+	default:
+	}
+	r.Watch(t.Context())
+	select {
+	case <-requested:
+	case <-time.After(3 * time.Second):
+		t.Fatal("Watch did not start initial refresh")
 	}
 }

@@ -3,137 +3,213 @@ package registry
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/adinhodovic/compass/internal/compass"
 	"github.com/adinhodovic/compass/internal/config"
+	"github.com/adinhodovic/compass/internal/metrics"
+	"github.com/adinhodovic/compass/internal/source/meta"
 )
 
 type cardMetrics struct {
-	endpoint string
+	cfg      config.MonitoringConfig
 	client   *http.Client
 	interval time.Duration
-	fields   map[string][]config.MetricField
-	limit    chan struct{}
-	values   atomic.Pointer[map[string][]compass.MetricValue]
+	keys     map[healthKey]string
+	snapshot atomic.Pointer[metricSnapshot]
 }
 
-// WithPrometheusMetrics attaches operator-defined queries by exact service ID.
-func WithPrometheusMetrics(
-	endpoint string,
-	timeout, refresh time.Duration,
-	concurrency int,
-	fields map[string][]config.MetricField,
-) Option {
+type metricSnapshot struct {
+	values   map[string][]string
+	failures []string
+}
+
+func WithPrometheusMetrics(cfg config.MonitoringConfig, client *http.Client) Option {
 	return func(r *Registry) {
-		if len(fields) == 0 || concurrency < 1 || refresh <= 0 || timeout <= 0 {
-			return
+		interval, _ := time.ParseDuration(cfg.Interval)
+		c := &cardMetrics{
+			cfg:      cfg,
+			client:   client,
+			interval: interval,
+			keys:     make(map[healthKey]string),
 		}
-		r.cards = &cardMetrics{
-			endpoint: endpoint,
-			interval: refresh,
-			fields:   fields,
-			limit:    make(chan struct{}, concurrency),
-			client: &http.Client{
-				Timeout:       timeout,
-				CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-			},
+		// Explicit hosts take precedence over host fallbacks from URL keys.
+		for _, key := range slices.Sorted(maps.Keys(cfg.Metrics)) {
+			for i, k := range checkKeys(key) {
+				if i == 0 || c.keys[k] == "" {
+					c.keys[k] = key
+				}
+			}
 		}
+		r.cards = append(r.cards, c)
 	}
 }
 
-func (r *Registry) watchCards(ctx context.Context) {
-	ticker := time.NewTicker(r.cards.interval)
+func (r *Registry) watchCards(ctx context.Context, c *cardMetrics) {
+	ticker := time.NewTicker(c.interval)
 	defer ticker.Stop()
 	for {
+		r.refreshCards(ctx, c)
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			r.refreshCards(ctx)
 		}
 	}
 }
 
-// Refresh independently of discovery so static services also get fresh values.
-func (r *Registry) refreshCards(ctx context.Context) {
-	c := r.cards
-	if c == nil {
-		return
+// Resolve configured keys against the current discovery snapshot, in the
+// same URL, host, name order as health.
+func (c *cardMetrics) matches(services []compass.Service) []string {
+	matches := make([]string, len(services))
+	for i, s := range services {
+		for _, k := range serviceKeys(s) {
+			if key := c.keys[k]; key != "" {
+				matches[i] = key
+				break
+			}
+		}
 	}
+	return matches
+}
+
+func (r *Registry) applyMetrics(services []compass.Service) {
+	for _, c := range r.cards {
+		snap := c.snapshot.Load()
+		if snap == nil {
+			continue
+		}
+		for i, key := range c.matches(services) {
+			for j, v := range snap.values[key] {
+				if v != "" {
+					services[i].Metrics = append(
+						services[i].Metrics,
+						compass.MetricValue{Label: c.cfg.Metrics[key][j].Title, Value: v},
+					)
+				}
+			}
+		}
+	}
+}
+
+func (r *Registry) MetricErrors() []string {
+	var out []string
+	for _, c := range r.cards {
+		if snap := c.snapshot.Load(); snap != nil {
+			out = append(out, snap.failures...)
+		}
+	}
+	return out
+}
+
+func (r *Registry) refreshCards(ctx context.Context, c *cardMetrics) {
 	services := r.services.Load()
 	if services == nil {
 		return
 	}
-	values := make(map[string][]compass.MetricValue)
-	var mu sync.Mutex
+	matched := map[string]bool{}
+	for _, key := range c.matches(*services) {
+		matched[key] = true
+	}
+	prev := c.snapshot.Load()
+	next := &metricSnapshot{values: map[string][]string{}}
 	var wg sync.WaitGroup
-	for _, service := range *services {
-		id := service.ID
-		fields := c.fields[id]
-		if len(fields) == 0 {
+	limit := make(chan struct{}, 8)
+	var mu sync.Mutex
+	warn := func(msg string) {
+		mu.Lock()
+		defer mu.Unlock()
+		msg = "Metrics " + c.cfg.Name + ": " + msg
+		next.failures = append(next.failures, msg)
+		if r.logger != nil {
+			r.logger.WarnContext(ctx, msg)
+		}
+	}
+	for key, fields := range c.cfg.Metrics {
+		if !matched[key] {
+			warn(fmt.Sprintf("%q matches no service", key))
 			continue
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			var stats []compass.MetricValue
-			for _, field := range fields {
-				select {
-				case c.limit <- struct{}{}:
-				case <-ctx.Done():
+		values := make([]string, len(fields))
+		if prev != nil {
+			copy(values, prev.values[key])
+		}
+		next.values[key] = values
+		for i, field := range fields {
+			select {
+			case limit <- struct{}{}:
+			case <-ctx.Done():
+				wg.Wait()
+				return
+			}
+			wg.Go(func() {
+				defer func() { <-limit }()
+				start := time.Now()
+				value, err := c.query(ctx, field)
+				if ctx.Err() != nil {
 					return
 				}
-				value, ok := c.query(ctx, field)
-				<-c.limit
-				if ok {
-					stats = append(stats, compass.MetricValue{Label: field.Label, Value: value})
+				outcome := "success"
+				if err != nil {
+					outcome = "error"
 				}
-			}
-			mu.Lock()
-			values[id] = stats
-			mu.Unlock()
-		}()
+				metrics.CardQueryDuration.WithLabelValues(c.cfg.Name, outcome).
+					Observe(time.Since(start).Seconds())
+				if err != nil {
+					warn(fmt.Sprintf("%s / %s: %v", key, field.Title, err))
+					return
+				}
+				values[i] = value
+			})
+		}
 	}
 	wg.Wait()
 	if ctx.Err() == nil {
-		c.values.Store(&values)
+		slices.Sort(next.failures)
+		c.snapshot.Store(next)
 	}
 }
 
 const maxMetricResponseBytes = 1 << 20
 
-func (c *cardMetrics) query(ctx context.Context, field config.MetricField) (string, bool) {
-	u, err := url.Parse(c.endpoint)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return "", false
-	}
-	q := u.Query()
-	q.Set("query", field.Query)
-	u.RawQuery = q.Encode()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+func (c *cardMetrics) query(ctx context.Context, field config.MetricField) (string, error) {
+	endpoint := strings.TrimRight(
+		c.cfg.URL,
+		"/",
+	) + "/api/v1/query?query=" + url.QueryEscape(
+		field.Query,
+	)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return "", false
+		return "", errors.New("invalid monitoring URL")
 	}
 	req.Header.Set("Accept", "application/json")
+	for k, v := range c.cfg.Headers {
+		req.Header.Set(k, v)
+	}
 	resp, err := c.client.Do(req)
 	if err != nil {
-		return "", false
+		return "", fmt.Errorf("request failed: %w", meta.RedactURLError(err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", false
+		return "", fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxMetricResponseBytes+1))
 	if err != nil || len(body) > maxMetricResponseBytes {
-		return "", false
+		return "", errors.New("unreadable or oversized response")
 	}
 	var response struct {
 		Status string `json:"status"`
@@ -143,7 +219,7 @@ func (c *cardMetrics) query(ctx context.Context, field config.MetricField) (stri
 		} `json:"data"`
 	}
 	if json.Unmarshal(body, &response) != nil || response.Status != "success" {
-		return "", false
+		return "", errors.New("invalid Prometheus response")
 	}
 	var number json.RawMessage
 	var labels map[string]string
@@ -151,7 +227,7 @@ func (c *cardMetrics) query(ctx context.Context, field config.MetricField) (stri
 	case "scalar":
 		var scalar []json.RawMessage
 		if json.Unmarshal(response.Data.Result, &scalar) != nil || len(scalar) != 2 {
-			return "", false
+			return "", errors.New("invalid scalar")
 		}
 		number = scalar[1]
 	case "vector":
@@ -161,29 +237,29 @@ func (c *cardMetrics) query(ctx context.Context, field config.MetricField) (stri
 		}
 		if json.Unmarshal(response.Data.Result, &vector) != nil || len(vector) != 1 ||
 			len(vector[0].Value) != 2 {
-			return "", false
+			return "", errors.New("expected one vector sample")
 		}
 		number, labels = vector[0].Value[1], vector[0].Metric
 	default:
-		return "", false
+		return "", errors.New("unsupported result type")
 	}
 	var raw string
 	if json.Unmarshal(number, &raw) != nil || raw == "" {
-		return "", false
+		return "", errors.New("invalid sample")
 	}
-	if field.ValueLabel != "" {
-		value := labels[field.ValueLabel]
+	if field.Label != "" {
+		value := labels[field.Label]
 		if value == "" {
-			return "", false
+			return "", errors.New("missing sample label")
 		}
-		return value, true
+		return value, nil
 	}
 	parsed, err := strconv.ParseFloat(raw, 64)
 	if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) {
-		return "", false
+		return "", errors.New("invalid number")
 	}
 	value := formatMetricNumber(parsed, field.Format)
-	return value, true
+	return value, nil
 }
 
 func formatMetricNumber(value float64, format string) string {
@@ -213,8 +289,6 @@ func formatMetricNumber(value float64, format string) string {
 			return strconv.FormatFloat(value*1000, 'f', 1, 64) + " ms"
 		}
 		return strconv.FormatFloat(value, 'f', 2, 64) + " s"
-	case "number", "":
-		return strconv.FormatFloat(value, 'f', -1, 64)
 	default:
 		return strconv.FormatFloat(value, 'f', -1, 64)
 	}

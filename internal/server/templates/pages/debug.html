@@ -29,13 +29,16 @@
     </div>
   </div>
 
-  {{if .StatusProviders}}
+  {{range .MetricErrors}}
+  <div role="alert" class="alert alert-warning break-words">{{.}}</div>
+  {{end}}
+  {{if .HealthProviders}}
   <section class="card bg-base-100 shadow-sm border border-base-300">
     <div class="card-body p-4 sm:p-6">
-      <h2 class="card-title">Status providers</h2>
-      <p class="text-xs text-base-content/60">External monitoring matched to services. Services without a match show no status.</p>
+      <h2 class="card-title">Monitoring</h2>
+      <p class="text-xs text-base-content/60">Health checks from external monitoring, matched to services. Services without a match show no dot.</p>
       <div class="mt-2 grid gap-2">
-        {{range .StatusProviders}}
+        {{range .HealthProviders}}
         <article class="rounded-box border border-base-300 bg-base-200/40 p-3">
           <div class="flex flex-wrap items-center gap-2 sm:gap-3">
             {{if .Error}}<span class="inline-flex items-center gap-1.5 text-sm font-medium text-error"><span class="status status-error" aria-hidden="true"></span>down</span>
@@ -227,7 +230,7 @@
             {{$explanation := index $.Explanations $service.ID}}
             <tr data-source="{{$status.ID}}" x-show="visible($el.dataset.source, {{$i}})">
               <td class="font-mono text-xs wrap-anywhere">{{$service.ID}}</td>
-              <td><span class="inline-flex items-center gap-2">{{template "status-dot" $service.Status}}<a class="link link-primary" href="/services/{{$service.ID}}">{{$service.Name}}</a></span></td>
+              <td><span class="inline-flex items-center gap-2">{{template "health-dot" $service.Health}}<a class="link link-primary" href="/services/{{$service.ID}}">{{$service.Name}}</a></span></td>
               <td class="font-mono text-xs"><a class="link wrap-anywhere" href="{{$service.URL}}" target="_blank" rel="noopener">{{$service.URL}}</a></td>
               <td>
                 {{range $index, $tag := $service.Tags}}

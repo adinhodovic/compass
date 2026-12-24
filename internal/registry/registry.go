@@ -34,13 +34,13 @@ const defaultLoadTimeout = 30 * time.Second
 // starts background refresh loops per source. Reads via Services() return
 // the current snapshot atomically.
 type Registry struct {
-	cards       *cardMetrics
-	entries     []*entryState
-	catalog     catalog.DB
-	logger      *slog.Logger
-	filters     Filters
-	loadTimeout time.Duration
-	statuses    []*statusState
+	entries         []*entryState
+	catalog         catalog.DB
+	logger          *slog.Logger
+	filters         Filters
+	loadTimeout     time.Duration
+	cards           []*cardMetrics
+	healthProviders []*healthState
 
 	services     atomic.Pointer[[]compass.Service]
 	dropped      atomic.Pointer[[]DroppedService]
@@ -126,18 +126,17 @@ func (r *Registry) Load(ctx context.Context) ([]compass.Service, error) {
 			errs = append(errs, fmt.Errorf("%s/%s: %w", e.src.Type(), e.src.Name(), err))
 		}
 	}
-	r.refreshStatuses(ctx)
-	r.refreshCards(ctx)
+	r.refreshHealth(ctx)
 	return r.Services(), joinSourceErrors("source load", errs)
 }
 
 // Watch starts a background goroutine per source that refreshes on its
-// configured interval, plus one per status provider. Sources with
+// configured interval, plus one per health provider. Sources with
 // interval == 0 are skipped. Returns immediately; goroutines exit when ctx
 // is cancelled.
 func (r *Registry) Watch(ctx context.Context) {
-	if r.cards != nil {
-		go r.watchCards(ctx)
+	for _, c := range r.cards {
+		go r.watchCards(ctx, c)
 	}
 	for _, e := range r.entries {
 		if e.interval <= 0 {
@@ -145,8 +144,8 @@ func (r *Registry) Watch(ctx context.Context) {
 		}
 		go r.watchLoop(ctx, e)
 	}
-	for _, st := range r.statuses {
-		go r.statusWatchLoop(ctx, st)
+	for _, st := range r.healthProviders {
+		go r.healthWatchLoop(ctx, st)
 	}
 }
 
@@ -205,8 +204,7 @@ func (r *Registry) Refresh(ctx context.Context) error {
 			errs = append(errs, fmt.Errorf("%s/%s: %w", e.src.Type(), e.src.Name(), err))
 		}
 	}
-	r.refreshStatuses(ctx)
-	r.refreshCards(ctx)
+	r.refreshHealth(ctx)
 	return joinSourceErrors("refresh", errs)
 }
 
@@ -217,19 +215,13 @@ func joinSourceErrors(prefix string, errs []error) error {
 	return fmt.Errorf("%s: %w", prefix, errors.Join(errs...))
 }
 
-// Services returns the current aggregated snapshot with status provider
+// Services returns the current aggregated snapshot with health provider
 // results attached. Safe for concurrent use.
 func (r *Registry) Services() []compass.Service {
 	if p := r.services.Load(); p != nil {
 		services := compass.CloneServices(*p)
-		r.applyStatuses(services)
-		if r.cards != nil {
-			if values := r.cards.values.Load(); values != nil {
-				for i := range services {
-					services[i].Metrics = slices.Clone((*values)[services[i].ID])
-				}
-			}
-		}
+		r.applyHealth(services)
+		r.applyMetrics(services)
 		return services
 	}
 	return nil
@@ -416,7 +408,7 @@ func (r *Registry) DroppedServices() []DroppedService {
 func (r *Registry) DiscoveryExplanations() []ServiceExplanation {
 	if p := r.explanations.Load(); p != nil {
 		explanations := cloneExplanations(*p)
-		r.explainStatuses(explanations)
+		r.explainHealth(explanations)
 		return explanations
 	}
 	return nil

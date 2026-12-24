@@ -49,9 +49,10 @@ services:
     - type: static
       ...
 
-status:                      # optional; up/down dots from your monitoring
+monitoring:                  # optional; up/down dots from your monitoring
   - type: prometheus
     url: http://prometheus:9090
+    health: {}
 ```
 
 Everything that contributes to the rendered service list lives under
@@ -356,38 +357,43 @@ services:
 See [Sources](sources.md) for the full per-type catalog and second-class
 recipes.
 
-## Status
+## Monitoring
 
-`status:` reads up/down checks from monitoring you already run and shows
-them as a dot on each service, a summary in the dashboard header, and a
-**Status** filter (`?status=down`). Compass never probes services itself;
-services without a matching check show no dot.
+`monitoring:` connects Compass to monitoring you already run. Each entry's
+`health` block reads up/down checks and shows them as a dot on each
+service, a summary in the dashboard header, and a **Health** filter
+(`?health=down`). Compass never probes services itself; services without a
+matching check show no dot.
 
 ```yaml
-status:
+monitoring:
   # Blackbox exporter: probe_success{instance="https://grafana.home"}.
   - type: prometheus
     url: http://prometheus:9090
+    health: {}
 
   # Gatus: the newest result of each endpoint.
   - type: gatus
     url: http://gatus:8080
+    health: {}
 
   # Uptime Kuma, scraped by Prometheus.
   - type: prometheus
     name: uptime-kuma
     url: http://prometheus:9090
-    query: monitor_status
-    service: metric.monitor_url
+    health:
+      query: monitor_status
+      service: metric.monitor_url
 
   # Any JSON endpoint.
   - type: json
     url: https://health.internal/api/checks
     headers:
       Authorization: Bearer ${HEALTH_TOKEN}
-    items: checks
-    service: url
-    up: state
+    health:
+      items: checks
+      service: url
+      up: state
 ```
 
 | Field      | Notes |
@@ -397,10 +403,16 @@ status:
 | `name`     | Shown in tooltips and `/debug`. Defaults to `type`; must be unique. |
 | `interval` | Time between fetches. Default `30s`. |
 | `headers`  | Request headers. Redirects are followed only on the same host, so these never reach another server. |
-| `query`    | `prometheus` only. Instant query; default `probe_success`. |
-| `items`    | gjson path to the array of checks. Empty means the response root. |
-| `service`  | gjson path, within a check, to the service's URL, host, or name. |
-| `up`       | gjson path, within a check, to its result. `true`, a non-zero number, or `up`/`ok`/`healthy`/`true`/`1` is up; anything else is down. |
+| `health`   | Optional with Prometheus metrics. Turns checks into health dots; `{}` uses the preset defaults. |
+
+`health` fields:
+
+| Field     | Notes |
+| --------- | ----- |
+| `query`   | `prometheus` only. Instant query; default `probe_success`. |
+| `items`   | gjson path to the array of checks. Empty means the response root. |
+| `service` | gjson path, within a check, to the service's URL, host, or name. |
+| `up`      | gjson path, within a check, to its result. `true`, a non-zero number, or `up`/`ok`/`healthy`/`true`/`1` is up; anything else is down. |
 
 `prometheus` and `gatus` set `items`, `service`, and `up` for you; set any
 of them to override, e.g. `service: name` to match Gatus endpoints by name.
@@ -409,10 +421,47 @@ of them to override, e.g. `service: name` to match Gatus endpoints by name.
 host against the service host (ports other than 80/443 kept), and a plain
 word against the service name, ignoring case. A URL with a path, such as a
 probe of `https://app/health`, matches a service at that exact URL first
-and otherwise its host. The first matching entry in `status:` wins, and a service
+and otherwise its host. The first matching entry in `monitoring:` wins, and a service
 with several checks shows down if any is down. `/debug` shows what each
 service matched, and keeps a provider's last good result when a fetch
 fails.
+
+### Prometheus metrics on service cards
+
+Use PromQL to show values Prometheus already collects for a static or
+discovered service. Use the Prometheus base URL. The optional `health`
+block shares the connection, headers and interval with `metrics`.
+
+```yaml
+monitoring:
+  - type: prometheus
+    url: http://prometheus:9090
+    headers:
+      Authorization: Bearer ${PROM_TOKEN}
+    health: {}
+    metrics:
+      grafana:
+        - title: Version
+          query: grafana_build_info
+          label: version
+        - title: Availability (1h)
+          query: avg_over_time(probe_success{instance="https://grafana.home.lan"}[1h])
+          format: percent
+      server.home.lan:
+        - title: Disk free
+          query: node_filesystem_avail_bytes{instance="server:9100",mountpoint="/"}
+          format: bytes
+```
+
+Keys match by URL, host or service name as described above. Each instant
+query must return a scalar or a single sample. Use `label` to display a
+sample label or `format` to display a number (default), `percent` (ratio),
+`bytes` or `duration` (seconds). The dashboard shows the first four
+available values in configuration order. Connection on the service
+detail page shows all values.
+
+Queries run in the background on the server. A failed query keeps its
+last good value. Check the logs or `/debug` for errors and unmatched keys.
 
 ## CLI flags and environment
 
@@ -450,37 +499,3 @@ for the full resolution order and remote-cluster setup.
 
 For runtime checks such as `/debug`, `/metrics`, and logs, see
 [Operations](operations.md).
-
-## Prometheus stats on service cards
-
-Use the exact service ID from its detail page URL as a key under
-`metrics.services`. This works with any discovery source, including static
-services. Two cards with the same display name can have different stats.
-No catalog edits are required.
-
-```yaml
-metrics:
-  prometheus:
-    url: http://prometheus:9090/api/v1/query
-    timeout: 3s
-    refresh_interval: 60s
-    max_concurrency: 4
-  services:
-    static-manual-grafana:
-      - label: Availability (1h)
-        query: 'avg_over_time(up{job="grafana"}[1h])'
-        format: percent
-      - label: Version
-        query: 'grafana_build_info{job="grafana"}'
-        value_label: version
-```
-
-The URL is the full instant-query endpoint. The other Prometheus settings
-above show their defaults. Compass refreshes stats independently of discovery.
-Each query should return a scalar or one vector sample. Failed, empty and
-ambiguous results are omitted. Fields appear in configuration order.
-
-Use `number` (default), `percent` (ratio), `bytes` (binary units) or
-`duration` (seconds). Set `value_label` to display a sample label instead.
-Anyone who can view the card can see the returned values. Queries and the
-endpoint stay on the server.

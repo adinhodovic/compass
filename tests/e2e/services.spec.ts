@@ -80,7 +80,7 @@ test('source and tag chips apply filters', async ({ page }) => {
   await expect(page.getByText('3 of 3 services')).toBeVisible();
 });
 
-test('status summary and filter narrow services by up/down', async ({ page }) => {
+test('health summary and filter narrow services by up/down', async ({ page }) => {
   await page.goto('/services');
 
   await expect(page.getByText('1 up', { exact: true })).toBeVisible();
@@ -92,15 +92,15 @@ test('status summary and filter narrow services by up/down', async ({ page }) =>
   await expect(page.getByText('1 of 3 services')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Wiki' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Grafana' })).toBeHidden();
-  await expect(page).toHaveURL(/status=down/);
+  await expect(page).toHaveURL(/health=down/);
 
   await page.getByRole('button', { name: 'Up', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Grafana' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Wiki' })).toBeHidden();
-  // Prometheus has no status, so it never matches an up/down filter.
+  // Prometheus has no health check, so it never matches an up/down filter.
   await expect(page.getByRole('heading', { name: 'Prometheus' })).toBeHidden();
 
   await page.getByRole('button', { name: /Clear all/ }).click();
   await expect(page.getByRole('heading', { name: 'Prometheus' })).toBeVisible();
-  await expect(page).not.toHaveURL(/status=/);
+  await expect(page).not.toHaveURL(/health=/);
 });

@@ -13,7 +13,7 @@ import (
 //   - "" or "array": the resolved value must be an array.
 //   - "values": the resolved value must be an object; its values become items.
 //
-// Shared by the api source and status providers so both read JSON
+// Shared by the api source and health providers so both read JSON
 // endpoints with the same mapping semantics.
 func JSONItems(payload []byte, itemsPath, mode string) ([]gjson.Result, error) {
 	root := gjson.ParseBytes(payload)
