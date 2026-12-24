@@ -1162,7 +1162,7 @@ func TestCommandIndexIncludesServiceLaunchFields(t *testing.T) {
 		URL      string `json:"url"`
 		IconURL  string `json:"iconURL"`
 		IconText string `json:"iconText"`
-		Status   string `json:"status"`
+		Status   string `json:"health"`
 	}
 	if err := json.Unmarshal([]byte(data), &items); err != nil {
 		t.Fatalf("unmarshal command index: %v", err)

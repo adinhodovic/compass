@@ -361,8 +361,8 @@ recipes.
 
 `monitoring:` connects Compass to monitoring you already run. Each entry's
 `health` block reads up/down checks and shows them as a dot on each
-service, a summary in the dashboard header, and a **Status** filter
-(`?status=down`). Compass never probes services itself; services without a
+service, a summary in the dashboard header, and a **Health** filter
+(`?health=down`). Compass never probes services itself; services without a
 matching check show no dot.
 
 ```yaml
@@ -403,7 +403,7 @@ monitoring:
 | `name`     | Shown in tooltips and `/debug`. Defaults to `type`; must be unique. |
 | `interval` | Time between fetches. Default `30s`. |
 | `headers`  | Request headers. Redirects are followed only on the same host, so these never reach another server. |
-| `health`   | Required. Turns checks into status dots; `{}` uses the preset defaults. |
+| `health`   | Required. Turns checks into health dots; `{}` uses the preset defaults. |
 
 `health` fields:
 

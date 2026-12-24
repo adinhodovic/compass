@@ -54,9 +54,9 @@ func TestServerRendersServiceStatus(t *testing.T) {
 		`<span class="status size-2 shrink-0 status-error ring-4 ring-error/25" role="img" aria-label="Down · blackbox · checked 1m ago"></span>`,
 		`aria-hidden="true"></span>1 up</span>`,
 		`font-medium text-error"><span class="status size-2 status-error" aria-hidden="true"></span>1 down</span>`,
-		`x-on:click="statusFilter = 'down'"`,
-		`"status":"up"`,
-		`"status":"down"`,
+		`x-on:click="healthFilter = 'down'"`,
+		`"health":"up"`,
+		`"health":"down"`,
 	} {
 		if !strings.Contains(home, want) {
 			t.Fatalf("expected home to contain %q", want)
@@ -80,7 +80,7 @@ func TestServerRendersServiceStatus(t *testing.T) {
 
 	debug := renderPath(t, handler, "/debug")
 	for _, want := range []string{
-		`Status providers`,
+		`>Monitoring</h2>`,
 		`4 checks · 2 matched services`,
 		`status gatus: request: status 502`,
 	} {
@@ -97,13 +97,13 @@ func TestServerHidesStatusUIWithoutStatus(t *testing.T) {
 
 	home := renderPath(t, handler, "/services")
 	if strings.Contains(home, " down</span>") ||
-		strings.Contains(home, `x-on:click="statusFilter = 'down'"`) {
+		strings.Contains(home, `x-on:click="healthFilter = 'down'"`) {
 		t.Fatal("expected no status summary or filter when no service has status")
 	}
 	if !strings.Contains(home, "<p>1 service across 1 tag</p>") {
 		t.Fatal("expected the plain service count sentence")
 	}
-	if strings.Contains(renderPath(t, handler, "/debug"), "Status providers") {
+	if strings.Contains(renderPath(t, handler, "/debug"), ">Monitoring</h2>") {
 		t.Fatal("expected no status providers section without providers")
 	}
 }

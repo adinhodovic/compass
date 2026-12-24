@@ -33,7 +33,7 @@
           <template x-for="service in favoriteServices().slice(0, 6)" :key="service.id">
             <span class="group flex max-w-full items-center gap-1 rounded-md bg-base-content/5 px-2 py-1 text-xs transition-colors hover:bg-base-content/10">
               <a class="flex min-w-0 items-center gap-2" :href="service.url" target="_blank" rel="noopener" x-on:click="trackRecent(service.id)">
-                <span class="status shrink-0" x-show="service.status" x-bind:class="service.status === 'up' ? 'status-success' : 'status-error'" role="img" x-bind:aria-label="service.status === 'up' ? 'Up' : 'Down'"></span>
+                <span class="status shrink-0" x-show="service.health" x-bind:class="service.health === 'up' ? 'status-success' : 'status-error'" role="img" x-bind:aria-label="service.health === 'up' ? 'Up' : 'Down'"></span>
                 <template x-if="service.iconURL">
                   <span class="avatar"><span class="w-4 rounded"><img :src="service.iconURL" :alt="service.name + ' logo'" class="object-contain" loading="lazy"></span></span>
                 </template>
@@ -68,7 +68,7 @@
           <template x-for="service in recentServices().slice(0, 6)" :key="service.id">
             <a class="flex max-w-full items-center gap-2 rounded-md bg-base-content/5 px-2 py-1 text-xs transition-colors hover:bg-base-content/10"
                :href="service.url" target="_blank" rel="noopener" x-on:click="trackRecent(service.id)">
-              <span class="status shrink-0" x-show="service.status" x-bind:class="service.status === 'up' ? 'status-success' : 'status-error'" role="img" x-bind:aria-label="service.status === 'up' ? 'Up' : 'Down'"></span>
+              <span class="status shrink-0" x-show="service.health" x-bind:class="service.health === 'up' ? 'status-success' : 'status-error'" role="img" x-bind:aria-label="service.health === 'up' ? 'Up' : 'Down'"></span>
               <template x-if="service.iconURL">
                 <span class="avatar"><span class="w-4 rounded"><img :src="service.iconURL" :alt="service.name + ' logo'" class="object-contain" loading="lazy"></span></span>
               </template>
@@ -220,11 +220,11 @@
         </div>
         {{if or .UpCount .DownCount}}
         <div class="grid gap-1 sm:flex sm:items-center sm:gap-2">
-          <span class="text-xs text-base-content/60">Status</span>
+          <span class="text-xs text-base-content/60">Health</span>
           <div class="join w-full sm:w-auto">
-            <button type="button" class="btn btn-sm join-item" x-bind:class="statusFilter === '' ? 'btn-primary' : ''" x-bind:aria-pressed="statusFilter === ''" x-on:click="statusFilter = ''">All</button>
-            <button type="button" class="btn btn-sm join-item" x-bind:class="statusFilter === 'up' ? 'btn-primary' : ''" x-bind:aria-pressed="statusFilter === 'up'" x-on:click="statusFilter = 'up'"><span class="status status-success" aria-hidden="true"></span>Up</button>
-            <button type="button" class="btn btn-sm join-item" x-bind:class="statusFilter === 'down' ? 'btn-primary' : ''" x-bind:aria-pressed="statusFilter === 'down'" x-on:click="statusFilter = 'down'"><span class="status status-error" aria-hidden="true"></span>Down</button>
+            <button type="button" class="btn btn-sm join-item" x-bind:class="healthFilter === '' ? 'btn-primary' : ''" x-bind:aria-pressed="healthFilter === ''" x-on:click="healthFilter = ''">All</button>
+            <button type="button" class="btn btn-sm join-item" x-bind:class="healthFilter === 'up' ? 'btn-primary' : ''" x-bind:aria-pressed="healthFilter === 'up'" x-on:click="healthFilter = 'up'"><span class="status status-success" aria-hidden="true"></span>Up</button>
+            <button type="button" class="btn btn-sm join-item" x-bind:class="healthFilter === 'down' ? 'btn-primary' : ''" x-bind:aria-pressed="healthFilter === 'down'" x-on:click="healthFilter = 'down'"><span class="status status-error" aria-hidden="true"></span>Down</button>
           </div>
         </div>
         {{end}}
@@ -340,7 +340,7 @@
     {{icon "lucide:search-x"}}
     <div>
       <p class="font-bold">No matching services</p>
-      <div class="text-sm">Try clearing a search term, tag, source, or status filter.</div>
+      <div class="text-sm">Try clearing a search term, tag, source, or health filter.</div>
     </div>
   </div>
 

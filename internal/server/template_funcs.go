@@ -61,7 +61,7 @@ type serviceJSON struct {
 	IconURL     string        `json:"iconURL,omitempty"`
 	IconText    string        `json:"iconText,omitempty"`
 	// Status is "up", "down", or empty when no status provider matched.
-	Status string `json:"status,omitempty"`
+	Status string `json:"health,omitempty"`
 }
 
 // commandIndex builds the JSON payload that powers the global command palette.
@@ -78,7 +78,7 @@ func commandIndex(b Base) template.JS {
 		URL      string `json:"url,omitempty"`
 		IconURL  string `json:"iconURL,omitempty"`
 		IconText string `json:"iconText,omitempty"`
-		Status   string `json:"status,omitempty"`
+		Status   string `json:"health,omitempty"`
 	}
 	out := make([]item, 0, len(b.Services))
 	for _, s := range b.Services {

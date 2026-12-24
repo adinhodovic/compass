@@ -220,7 +220,7 @@ func (r *Registry) statusStep(service compass.Service) string {
 				state = "up"
 			}
 			return fmt.Sprintf(
-				"Status: %s, reported by %s (matched %s)",
+				"Health: %s, reported by %s (matched %s)",
 				state,
 				st.provider.Name(),
 				key,
@@ -235,7 +235,7 @@ func (r *Registry) statusStep(service compass.Service) string {
 	for i, key := range keys {
 		tried[i] = key.String()
 	}
-	return "No status: no check matched " + strings.Join(tried, ", ")
+	return "No health: no check matched " + strings.Join(tried, ", ")
 }
 
 // checkKeys classifies a check's service value by its shape: a plain word

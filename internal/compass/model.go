@@ -31,7 +31,7 @@ type Service struct {
 	Panels      []Panel        `json:"panels"      yaml:"panels"`
 	// Status is attached by the registry from configured status providers;
 	// sources never set it, and static config cannot.
-	Status *Status `json:"status,omitempty" yaml:"-"`
+	Status *Status `json:"health,omitempty" yaml:"-"`
 }
 
 // Status is a service's up/down state as reported by an external

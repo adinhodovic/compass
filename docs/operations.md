@@ -17,12 +17,12 @@ status badge (`ok` / `error` / `pending`), the service count and last
 load time, the discovery output as a table, and the error message when
 the last refresh failed. Published services include a **Discovery details**
 section listing what Compass did with each one: URL rewrites, generated IDs,
-catalog backfills, dropped links or panels, and which status provider (if
+catalog backfills, dropped links or panels, and which monitoring entry (if
 any) matched it. Dropped services
 show the validation or filter reason that removed them.
 
-When [status providers](configuration.md#status) are configured, a
-**Status providers** card lists each one with its last fetch, the number of
+When [monitoring](configuration.md#monitoring) is configured, a
+**Monitoring** card lists each entry with its last fetch, the number of
 checks it returned, how many services it matched, and its last error.
 
 The navbar bug icon shows a small red dot whenever any source's last
@@ -54,7 +54,7 @@ auth mode.
       "source": "manual",
       "source_type": "static",
       "tags": ["monitoring"],
-      "status": {
+      "health": {
         "up": true,
         "provider": "prometheus",
         "checked_at": "2026-11-01T12:00:00Z"
@@ -64,8 +64,8 @@ auth mode.
 }
 ```
 
-`status` is present only when a [status provider](configuration.md#status)
-matched the service.
+`health` is present only when a [monitoring](configuration.md#monitoring)
+entry matched the service.
 
 The endpoint uses normal Compass authentication and source access rules. It
 returns only services visible to the current caller, and it does not expose

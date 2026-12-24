@@ -158,7 +158,7 @@
                       <span class="avatar avatar-placeholder" aria-hidden="true"><span class="bg-neutral text-neutral-content w-5 rounded text-[10px]" x-text="item.iconText || item.label.charAt(0)"></span></span>
                     </template>
                     <span class="min-w-0 flex-1 truncate" x-text="item.label"></span>
-                    <span class="status shrink-0" x-show="item.status" x-bind:class="item.status === 'up' ? 'status-success' : 'status-error'" role="img" x-bind:aria-label="item.status === 'up' ? 'Up' : 'Down'"></span>
+                    <span class="status shrink-0" x-show="item.health" x-bind:class="item.health === 'up' ? 'status-success' : 'status-error'" role="img" x-bind:aria-label="item.health === 'up' ? 'Up' : 'Down'"></span>
                     <span class="hidden text-xs text-base-content/60 sm:inline" x-show="item.section" x-text="item.section"></span>
                   </a>
                 </li>

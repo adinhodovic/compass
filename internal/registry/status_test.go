@@ -208,8 +208,8 @@ func TestDiscoveryExplanationsDescribeStatusMatch(t *testing.T) {
 		steps[explanation.ID] = explanation.Steps
 	}
 	want := map[string]string{
-		"a": `Status: down, reported by mon (matched host "a.home:8080")`,
-		"b": `No status: no check matched host "b.home", name "b"`,
+		"a": `Health: down, reported by mon (matched host "a.home:8080")`,
+		"b": `No health: no check matched host "b.home", name "b"`,
 	}
 	for id, step := range want {
 		got := steps[id]
