@@ -43,7 +43,7 @@ type ServiceProvider interface {
 	SourceStatuses() []registry.SourceStatus
 	DroppedServices() []registry.DroppedService
 	DiscoveryExplanations() []registry.ServiceExplanation
-	StatusProviders() []registry.StatusProviderStatus
+	HealthProviders() []registry.HealthProviderState
 }
 
 type Server struct {
@@ -120,8 +120,8 @@ type homeData struct {
 	GroupBy    string
 	GroupNames []string
 	Groups     map[string][]compass.Service
-	// UpCount and DownCount summarize status provider results in the header;
-	// both zero hides the status summary and filter.
+	// UpCount and DownCount summarize health provider results in the header;
+	// both zero hides the health summary and filter.
 	UpCount   int
 	DownCount int
 	// Sources maps a service's SourceID to the last refresh of that source,
@@ -157,7 +157,7 @@ type debugData struct {
 	AccessGroups    map[string][]string // keyed by source ID
 	Dropped         []registry.DroppedService
 	DroppedGroups   map[string][]registry.DroppedService
-	StatusProviders []registry.StatusProviderStatus
+	HealthProviders []registry.HealthProviderState
 }
 
 type servicesAPIResponse struct {
@@ -387,8 +387,8 @@ func (s Server) renderServices(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, service := range base.Services {
 		switch {
-		case service.Status == nil:
-		case service.Status.Up:
+		case service.Health == nil:
+		case service.Health.Up:
 			data.UpCount++
 		default:
 			data.DownCount++
@@ -647,7 +647,7 @@ func (s Server) debug(w http.ResponseWriter, r *http.Request) {
 		AccessGroups:    accessGroups,
 		Dropped:         dropped,
 		DroppedGroups:   groupDroppedServices(dropped),
-		StatusProviders: s.provider.StatusProviders(),
+		HealthProviders: s.provider.HealthProviders(),
 	})
 }
 

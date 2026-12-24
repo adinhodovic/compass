@@ -49,9 +49,10 @@ services:
     - type: static
       ...
 
-status:                      # optional; up/down dots from your monitoring
+monitoring:                  # optional; up/down dots from your monitoring
   - type: prometheus
     url: http://prometheus:9090
+    health: {}
 ```
 
 Everything that contributes to the rendered service list lives under
@@ -356,38 +357,43 @@ services:
 See [Sources](sources.md) for the full per-type catalog and second-class
 recipes.
 
-## Status
+## Monitoring
 
-`status:` reads up/down checks from monitoring you already run and shows
-them as a dot on each service, a summary in the dashboard header, and a
-**Status** filter (`?status=down`). Compass never probes services itself;
-services without a matching check show no dot.
+`monitoring:` connects Compass to monitoring you already run. Each entry's
+`health` block reads up/down checks and shows them as a dot on each
+service, a summary in the dashboard header, and a **Health** filter
+(`?health=down`). Compass never probes services itself; services without a
+matching check show no dot.
 
 ```yaml
-status:
+monitoring:
   # Blackbox exporter: probe_success{instance="https://grafana.home"}.
   - type: prometheus
     url: http://prometheus:9090
+    health: {}
 
   # Gatus: the newest result of each endpoint.
   - type: gatus
     url: http://gatus:8080
+    health: {}
 
   # Uptime Kuma, scraped by Prometheus.
   - type: prometheus
     name: uptime-kuma
     url: http://prometheus:9090
-    query: monitor_status
-    service: metric.monitor_url
+    health:
+      query: monitor_status
+      service: metric.monitor_url
 
   # Any JSON endpoint.
   - type: json
     url: https://health.internal/api/checks
     headers:
       Authorization: Bearer ${HEALTH_TOKEN}
-    items: checks
-    service: url
-    up: state
+    health:
+      items: checks
+      service: url
+      up: state
 ```
 
 | Field      | Notes |
@@ -397,10 +403,16 @@ status:
 | `name`     | Shown in tooltips and `/debug`. Defaults to `type`; must be unique. |
 | `interval` | Time between fetches. Default `30s`. |
 | `headers`  | Request headers. Redirects are followed only on the same host, so these never reach another server. |
-| `query`    | `prometheus` only. Instant query; default `probe_success`. |
-| `items`    | gjson path to the array of checks. Empty means the response root. |
-| `service`  | gjson path, within a check, to the service's URL, host, or name. |
-| `up`       | gjson path, within a check, to its result. `true`, a non-zero number, or `up`/`ok`/`healthy`/`true`/`1` is up; anything else is down. |
+| `health`   | Required. Turns checks into health dots; `{}` uses the preset defaults. |
+
+`health` fields:
+
+| Field     | Notes |
+| --------- | ----- |
+| `query`   | `prometheus` only. Instant query; default `probe_success`. |
+| `items`   | gjson path to the array of checks. Empty means the response root. |
+| `service` | gjson path, within a check, to the service's URL, host, or name. |
+| `up`      | gjson path, within a check, to its result. `true`, a non-zero number, or `up`/`ok`/`healthy`/`true`/`1` is up; anything else is down. |
 
 `prometheus` and `gatus` set `items`, `service`, and `up` for you; set any
 of them to override, e.g. `service: name` to match Gatus endpoints by name.
@@ -409,7 +421,7 @@ of them to override, e.g. `service: name` to match Gatus endpoints by name.
 host against the service host (ports other than 80/443 kept), and a plain
 word against the service name, ignoring case. A URL with a path, such as a
 probe of `https://app/health`, matches a service at that exact URL first
-and otherwise its host. The first matching entry in `status:` wins, and a service
+and otherwise its host. The first matching entry in `monitoring:` wins, and a service
 with several checks shows down if any is down. `/debug` shows what each
 service matched, and keeps a provider's last good result when a fetch
 fails.

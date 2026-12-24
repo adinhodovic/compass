@@ -11,51 +11,51 @@ import (
 	"time"
 
 	"github.com/adinhodovic/compass/internal/compass"
+	"github.com/adinhodovic/compass/internal/health"
 	"github.com/adinhodovic/compass/internal/metrics"
-	"github.com/adinhodovic/compass/internal/status"
 )
 
-// WithStatusProviders attaches status providers. Their checks are matched
+// WithHealthProviders attaches health providers. Their checks are matched
 // to services on every Services() read, in provider order; the first
 // provider with a match wins.
-func WithStatusProviders(providers ...*status.Provider) Option {
+func WithHealthProviders(providers ...*health.Provider) Option {
 	return func(r *Registry) {
 		for _, p := range providers {
-			r.statuses = append(r.statuses, &statusState{provider: p})
+			r.healthProviders = append(r.healthProviders, &healthState{provider: p})
 		}
 	}
 }
 
-type statusState struct {
-	provider *status.Provider
+type healthState struct {
+	provider *health.Provider
 	// snapshot is nil until the first successful fetch. A failed fetch
 	// keeps the previous snapshot so a flaky provider doesn't blank every
-	// status dot.
-	snapshot        atomic.Pointer[statusSnapshot]
+	// health dot.
+	snapshot        atomic.Pointer[healthSnapshot]
 	lastErr         atomic.Pointer[string]
 	lastAttemptUnix atomic.Int64
 }
 
-type statusSnapshot struct {
-	// up is keyed by statusKey of each check's service value. Duplicate
+type healthSnapshot struct {
+	// up is keyed by healthKey of each check's service value. Duplicate
 	// keys resolve to down if any is down.
-	up        map[statusKey]bool
+	up        map[healthKey]bool
 	checks    int
 	checkedAt time.Time
 }
 
-// statusKey is a normalized service identifier. A check's service value
+// healthKey is a normalized service identifier. A check's service value
 // is stored under its keys (see checkKeys); a compass service is looked up
 // under its keys, most specific first (see serviceKeys).
-type statusKey struct {
+type healthKey struct {
 	kind  string // "url", "host", or "name"
 	value string
 }
 
-func (k statusKey) String() string { return fmt.Sprintf("%s %q", k.kind, k.value) }
+func (k healthKey) String() string { return fmt.Sprintf("%s %q", k.kind, k.value) }
 
-// StatusProviderStatus is a snapshot of one status provider for /debug.
-type StatusProviderStatus struct {
+// HealthProviderState is a snapshot of one health provider for /debug.
+type HealthProviderState struct {
 	Name string
 	Type string
 	// LastChecked is the most recent fetch attempt, successful or not;
@@ -66,13 +66,13 @@ type StatusProviderStatus struct {
 	Error       string
 }
 
-// StatusProviders returns the state of every status provider, including how
+// HealthProviders returns the state of every health provider, including how
 // many currently published services each one matched.
-func (r *Registry) StatusProviders() []StatusProviderStatus {
+func (r *Registry) HealthProviders() []HealthProviderState {
 	services := r.Services()
-	out := make([]StatusProviderStatus, 0, len(r.statuses))
-	for _, st := range r.statuses {
-		ps := StatusProviderStatus{Name: st.provider.Name(), Type: st.provider.Type()}
+	out := make([]HealthProviderState, 0, len(r.healthProviders))
+	for _, st := range r.healthProviders {
+		ps := HealthProviderState{Name: st.provider.Name(), Type: st.provider.Type()}
 		if p := st.lastErr.Load(); p != nil {
 			ps.Error = *p
 		}
@@ -83,7 +83,7 @@ func (r *Registry) StatusProviders() []StatusProviderStatus {
 			ps.Checks = snap.checks
 		}
 		for _, service := range services {
-			if service.Status != nil && service.Status.Provider == ps.Name {
+			if service.Health != nil && service.Health.Provider == ps.Name {
 				ps.Matched++
 			}
 		}
@@ -92,13 +92,13 @@ func (r *Registry) StatusProviders() []StatusProviderStatus {
 	return out
 }
 
-func (r *Registry) refreshStatuses(ctx context.Context) {
-	for _, st := range r.statuses {
-		r.refreshStatus(ctx, st)
+func (r *Registry) refreshHealth(ctx context.Context) {
+	for _, st := range r.healthProviders {
+		r.refreshHealthProvider(ctx, st)
 	}
 }
 
-func (r *Registry) refreshStatus(ctx context.Context, st *statusState) {
+func (r *Registry) refreshHealthProvider(ctx context.Context, st *healthState) {
 	if r.loadTimeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, r.loadTimeout)
@@ -108,17 +108,17 @@ func (r *Registry) refreshStatus(ctx context.Context, st *statusState) {
 	start := time.Now()
 	checks, err := st.provider.Fetch(ctx)
 	st.lastAttemptUnix.Store(time.Now().Unix())
-	metrics.ObserveStatusRefresh(name, len(checks), time.Since(start), err)
+	metrics.ObserveHealthRefresh(name, len(checks), time.Since(start), err)
 	if err != nil {
 		msg := err.Error()
 		st.lastErr.Store(&msg)
 		if r.logger != nil {
-			r.logger.WarnContext(ctx, "Status refresh failed",
+			r.logger.WarnContext(ctx, "Health refresh failed",
 				slog.String("provider", name), slog.String("err", msg))
 		}
 		return
 	}
-	up := make(map[statusKey]bool, len(checks))
+	up := make(map[healthKey]bool, len(checks))
 	for _, check := range checks {
 		for _, key := range checkKeys(check.Service) {
 			if prev, seen := up[key]; seen {
@@ -128,15 +128,15 @@ func (r *Registry) refreshStatus(ctx context.Context, st *statusState) {
 			up[key] = check.Up
 		}
 	}
-	st.snapshot.Store(&statusSnapshot{up: up, checks: len(checks), checkedAt: time.Now()})
+	st.snapshot.Store(&healthSnapshot{up: up, checks: len(checks), checkedAt: time.Now()})
 	st.lastErr.Store(nil)
 	if r.logger != nil {
-		r.logger.DebugContext(ctx, "Status refresh complete",
+		r.logger.DebugContext(ctx, "Health refresh complete",
 			slog.String("provider", name), slog.Int("checks", len(checks)))
 	}
 }
 
-func (r *Registry) statusWatchLoop(ctx context.Context, st *statusState) {
+func (r *Registry) healthWatchLoop(ctx context.Context, st *healthState) {
 	ticker := time.NewTicker(st.provider.Interval())
 	defer ticker.Stop()
 	for {
@@ -144,25 +144,25 @@ func (r *Registry) statusWatchLoop(ctx context.Context, st *statusState) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			r.refreshStatus(ctx, st)
+			r.refreshHealthProvider(ctx, st)
 		}
 	}
 }
 
-// applyStatuses sets Status on each service from the first provider whose
+// applyHealth sets Health on each service from the first provider whose
 // snapshot has a matching key. services must already be clones.
-func (r *Registry) applyStatuses(services []compass.Service) {
-	if len(r.statuses) == 0 {
+func (r *Registry) applyHealth(services []compass.Service) {
+	if len(r.healthProviders) == 0 {
 		return
 	}
 	for i := range services {
-		for _, st := range r.statuses {
+		for _, st := range r.healthProviders {
 			snap := st.snapshot.Load()
 			if snap == nil {
 				continue
 			}
 			if up, _, ok := snap.lookup(services[i]); ok {
-				services[i].Status = &compass.Status{
+				services[i].Health = &compass.Health{
 					Up:        up,
 					Provider:  st.provider.Name(),
 					CheckedAt: snap.checkedAt,
@@ -175,20 +175,20 @@ func (r *Registry) applyStatuses(services []compass.Service) {
 
 // lookup finds a check for service, trying its keys from most to least
 // specific: URL with path, then host, then name.
-func (snap *statusSnapshot) lookup(service compass.Service) (up bool, key statusKey, ok bool) {
+func (snap *healthSnapshot) lookup(service compass.Service) (up bool, key healthKey, ok bool) {
 	for _, key := range serviceKeys(service) {
 		if up, ok := snap.up[key]; ok {
 			return up, key, true
 		}
 	}
-	return false, statusKey{}, false
+	return false, healthKey{}, false
 }
 
-// explainStatuses appends a status step to each explanation so /debug says
+// explainHealth appends a health step to each explanation so /debug says
 // which provider set a service's dot, or which keys were tried when none
 // matched. Providers that have not fetched successfully yet are skipped.
-func (r *Registry) explainStatuses(explanations []ServiceExplanation) {
-	if len(r.statuses) == 0 {
+func (r *Registry) explainHealth(explanations []ServiceExplanation) {
+	if len(r.healthProviders) == 0 {
 		return
 	}
 	services := make(map[string]compass.Service)
@@ -200,15 +200,15 @@ func (r *Registry) explainStatuses(explanations []ServiceExplanation) {
 		if !ok {
 			continue
 		}
-		if step := r.statusStep(service); step != "" {
+		if step := r.healthStep(service); step != "" {
 			explanations[i].Steps = append(explanations[i].Steps, step)
 		}
 	}
 }
 
-func (r *Registry) statusStep(service compass.Service) string {
+func (r *Registry) healthStep(service compass.Service) string {
 	checked := false
-	for _, st := range r.statuses {
+	for _, st := range r.healthProviders {
 		snap := st.snapshot.Load()
 		if snap == nil {
 			continue
@@ -220,7 +220,7 @@ func (r *Registry) statusStep(service compass.Service) string {
 				state = "up"
 			}
 			return fmt.Sprintf(
-				"Status: %s, reported by %s (matched %s)",
+				"Health: %s, reported by %s (matched %s)",
 				state,
 				st.provider.Name(),
 				key,
@@ -235,45 +235,45 @@ func (r *Registry) statusStep(service compass.Service) string {
 	for i, key := range keys {
 		tried[i] = key.String()
 	}
-	return "No status: no check matched " + strings.Join(tried, ", ")
+	return "No health: no check matched " + strings.Join(tried, ", ")
 }
 
 // checkKeys classifies a check's service value by its shape: a plain word
 // is a service name, and a URL or host[:port] is a host. A value with a
 // path is also a URL key, so it matches a service at that exact URL first
 // and otherwise its host, as for a blackbox probe of https://app/health.
-func checkKeys(value string) []statusKey {
+func checkKeys(value string) []healthKey {
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return nil
 	}
 	if !strings.Contains(value, "://") && !strings.ContainsAny(value, ".:/") {
-		return []statusKey{{kind: "name", value: strings.ToLower(value)}}
+		return []healthKey{{kind: "name", value: strings.ToLower(value)}}
 	}
 	host, path := hostPath(value)
 	switch {
 	case host == "":
 		return nil
 	case path != "":
-		return []statusKey{{kind: "url", value: host + path}, {kind: "host", value: host}}
+		return []healthKey{{kind: "url", value: host + path}, {kind: "host", value: host}}
 	default:
-		return []statusKey{{kind: "host", value: host}}
+		return []healthKey{{kind: "host", value: host}}
 	}
 }
 
 // serviceKeys lists the keys a compass service can be matched under, most
 // specific first.
-func serviceKeys(service compass.Service) []statusKey {
-	var keys []statusKey
+func serviceKeys(service compass.Service) []healthKey {
+	var keys []healthKey
 	host, path := hostPath(service.URL)
 	if host != "" && path != "" {
-		keys = append(keys, statusKey{kind: "url", value: host + path})
+		keys = append(keys, healthKey{kind: "url", value: host + path})
 	}
 	if host != "" {
-		keys = append(keys, statusKey{kind: "host", value: host})
+		keys = append(keys, healthKey{kind: "host", value: host})
 	}
 	if name := strings.ToLower(strings.TrimSpace(service.Name)); name != "" {
-		keys = append(keys, statusKey{kind: "name", value: name})
+		keys = append(keys, healthKey{kind: "name", value: name})
 	}
 	return keys
 }

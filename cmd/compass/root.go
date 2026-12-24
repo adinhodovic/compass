@@ -14,11 +14,11 @@ import (
 
 	"github.com/adinhodovic/compass/internal/catalog"
 	"github.com/adinhodovic/compass/internal/config"
+	"github.com/adinhodovic/compass/internal/health"
 	"github.com/adinhodovic/compass/internal/registry"
 	"github.com/adinhodovic/compass/internal/server"
 	"github.com/adinhodovic/compass/internal/source"
 	"github.com/adinhodovic/compass/internal/source/meta"
-	"github.com/adinhodovic/compass/internal/status"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -130,8 +130,8 @@ func runCompass(cmd *cobra.Command, args []string) error {
 	}
 
 	opts := registryOptionsFromConfig(cfg)
-	for _, st := range cfg.Status {
-		opts = append(opts, registry.WithStatusProviders(status.New(st, httpClient)))
+	for _, m := range cfg.Monitoring {
+		opts = append(opts, registry.WithHealthProviders(health.New(m, httpClient)))
 	}
 	reg := registry.NewFromEntries(entries, logger, catalogDB, opts...)
 	defer func() {

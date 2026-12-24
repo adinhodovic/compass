@@ -1,4 +1,4 @@
-package status
+package health
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 )
 
 // newProvider serves body from a test server and builds a provider from a
-// one-line YAML status entry, where URL is replaced with the server's
+// one-line YAML monitoring entry, where URL is replaced with the server's
 // address. Going through config.Load exercises the real preset expansion.
 func newProvider(t *testing.T, entry, body string, code int) (*Provider, *http.Header) {
 	t.Helper()
@@ -26,7 +26,7 @@ func newProvider(t *testing.T, entry, body string, code int) (*Provider, *http.H
 	}))
 	t.Cleanup(srv.Close)
 	doc := "services: {sources: [{type: static, name: manual}]}\n" +
-		"status: [" + strings.ReplaceAll(entry, "URL", srv.URL) + "]\n"
+		"monitoring: [" + strings.ReplaceAll(entry, "URL", srv.URL) + "]\n"
 	path := filepath.Join(t.TempDir(), "compass.yaml")
 	if err := os.WriteFile(path, []byte(doc), 0o600); err != nil {
 		t.Fatal(err)
@@ -35,10 +35,10 @@ func newProvider(t *testing.T, entry, body string, code int) (*Provider, *http.H
 	if err != nil {
 		t.Fatalf("config.Load: %v", err)
 	}
-	return New(cfg.Status[0], srv.Client()), &got
+	return New(cfg.Monitoring[0], srv.Client()), &got
 }
 
-const jsonEntry = "{url: URL, service: host, up: ok}"
+const jsonEntry = "{url: URL, health: {service: host, up: ok}}"
 
 func TestFetchMapsChecks(t *testing.T) {
 	tests := []struct {
@@ -49,7 +49,7 @@ func TestFetchMapsChecks(t *testing.T) {
 	}{
 		{
 			name:  "prometheus preset",
-			entry: "{type: prometheus, url: URL}",
+			entry: "{type: prometheus, url: URL, health: {}}",
 			body: `{"status":"success","data":{"resultType":"vector","result":[
 				{"metric":{"instance":"https://grafana.home"},"value":[1730000000,"1"]},
 				{"metric":{"instance":"https://plex.home"},"value":[1730000000,"0"]},
@@ -62,7 +62,7 @@ func TestFetchMapsChecks(t *testing.T) {
 		},
 		{
 			name:  "gatus preset reads newest result",
-			entry: "{type: gatus, url: URL}",
+			entry: "{type: gatus, url: URL, health: {}}",
 			body: `[
 				{"name":"grafana","results":[
 					{"hostname":"grafana.home","success":false},
@@ -74,7 +74,7 @@ func TestFetchMapsChecks(t *testing.T) {
 		},
 		{
 			name:  "json booleans, skipped items, unknown words are down",
-			entry: "{url: URL, items: checks, service: host, up: ok}",
+			entry: "{url: URL, health: {items: checks, service: host, up: ok}}",
 			body: `{"checks":[
 				{"host":"a.home","ok":true},
 				{"host":"b.home","ok":false},
@@ -90,7 +90,7 @@ func TestFetchMapsChecks(t *testing.T) {
 		},
 		{
 			name:  "json up values by convention",
-			entry: "{url: URL, service: url, up: state}",
+			entry: "{url: URL, health: {service: url, up: state}}",
 			body: `[
 				{"url":"https://a.home","state":"Healthy"},
 				{"url":"https://b.home","state":"degraded"},
@@ -122,7 +122,7 @@ func TestFetchMapsChecks(t *testing.T) {
 
 func TestFetchSendsHeaders(t *testing.T) {
 	p, got := newProvider(t,
-		"{url: URL, headers: {Authorization: Bearer t}, service: host, up: ok}",
+		"{url: URL, headers: {Authorization: Bearer t}, health: {service: host, up: ok}}",
 		`[]`, http.StatusOK)
 	if _, err := p.Fetch(context.Background()); err != nil {
 		t.Fatalf("Fetch: %v", err)
@@ -143,13 +143,13 @@ func TestFetchErrors(t *testing.T) {
 			name:    "non-2xx",
 			body:    `[]`,
 			code:    http.StatusBadGateway,
-			wantErr: "status json: request: status 502",
+			wantErr: "health json: request: status 502",
 		},
 		{
 			name:    "not an array",
 			body:    `{"a":1}`,
 			code:    http.StatusOK,
-			wantErr: "status json: map response:",
+			wantErr: "health json: map response:",
 		},
 	}
 	for _, tt := range tests {
