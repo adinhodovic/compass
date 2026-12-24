@@ -282,7 +282,7 @@
             {{end}}
             <div class="min-w-0 flex-1">
               <div class="flex min-w-0 items-center gap-2">
-                {{template "status-dot" .Status}}
+                {{template "health-dot" .Health}}
                 <h3 class="card-title truncate text-base">{{.Name}}</h3>
               </div>
               {{$status := index $.Sources .SourceID}}

@@ -16,7 +16,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'node tests/e2e/status-server.mjs',
+      command: 'node tests/e2e/health-server.mjs',
       url: 'http://127.0.0.1:18081',
       reuseExistingServer: !process.env.CI,
       timeout: 10_000,

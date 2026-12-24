@@ -86,10 +86,10 @@ scrapers don't need credentials.
 | `compass_source_refresh_duration_seconds`        | histogram | `source`                              |
 | `compass_source_services`                        | gauge     | `source`                              |
 | `compass_source_last_success_timestamp_seconds`  | gauge     | `source`                              |
-| `compass_status_refresh_total`                   | counter   | `provider`, `outcome` (success\|error) |
-| `compass_status_refresh_duration_seconds`        | histogram | `provider`                            |
-| `compass_status_checks`                          | gauge     | `provider`                            |
-| `compass_status_last_success_timestamp_seconds`  | gauge     | `provider`                            |
+| `compass_health_refresh_total`                   | counter   | `provider`, `outcome` (success\|error) |
+| `compass_health_refresh_duration_seconds`        | histogram | `provider`                            |
+| `compass_health_checks`                          | gauge     | `provider`                            |
+| `compass_health_last_success_timestamp_seconds`  | gauge     | `provider`                            |
 
 The `source` label uses Compass's canonical `<type>/<name>` source identity,
 for example `kubernetes/cluster`.

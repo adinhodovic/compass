@@ -60,8 +60,8 @@ type serviceJSON struct {
 	Description string        `json:"description"`
 	IconURL     string        `json:"iconURL,omitempty"`
 	IconText    string        `json:"iconText,omitempty"`
-	// Status is "up", "down", or empty when no status provider matched.
-	Status string `json:"health,omitempty"`
+	// Health is "up", "down", or empty when no health provider matched.
+	Health string `json:"health,omitempty"`
 }
 
 // commandIndex builds the JSON payload that powers the global command palette.
@@ -78,7 +78,7 @@ func commandIndex(b Base) template.JS {
 		URL      string `json:"url,omitempty"`
 		IconURL  string `json:"iconURL,omitempty"`
 		IconText string `json:"iconText,omitempty"`
-		Status   string `json:"health,omitempty"`
+		Health   string `json:"health,omitempty"`
 	}
 	out := make([]item, 0, len(b.Services))
 	for _, s := range b.Services {
@@ -90,10 +90,10 @@ func commandIndex(b Base) template.JS {
 			Keywords: strings.Join(append([]string{s.Source, s.SourceType}, s.Tags...), " "),
 			URL:      s.URL,
 		}
-		if s.Status != nil {
-			entry.Status = "down"
-			if s.Status.Up {
-				entry.Status = "up"
+		if s.Health != nil {
+			entry.Health = "down"
+			if s.Health.Up {
+				entry.Health = "up"
 			}
 		}
 		resolved := logo.Resolve(s.Icon, s.Name, s.SourceType)
@@ -323,10 +323,10 @@ func servicesJSON(services []compass.Service) template.JS {
 			Tags:        service.Tags,
 			Description: service.Description,
 		}
-		if service.Status != nil {
-			entry.Status = "down"
-			if service.Status.Up {
-				entry.Status = "up"
+		if service.Health != nil {
+			entry.Health = "down"
+			if service.Health.Up {
+				entry.Health = "up"
 			}
 		}
 		if resolved.Kind == "image" {

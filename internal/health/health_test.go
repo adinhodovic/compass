@@ -1,4 +1,4 @@
-package status
+package health
 
 import (
 	"context"
@@ -143,13 +143,13 @@ func TestFetchErrors(t *testing.T) {
 			name:    "non-2xx",
 			body:    `[]`,
 			code:    http.StatusBadGateway,
-			wantErr: "status json: request: status 502",
+			wantErr: "health json: request: status 502",
 		},
 		{
 			name:    "not an array",
 			body:    `{"a":1}`,
 			code:    http.StatusOK,
-			wantErr: "status json: map response:",
+			wantErr: "health json: map response:",
 		},
 	}
 	for _, tt := range tests {

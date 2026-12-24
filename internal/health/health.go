@@ -1,9 +1,9 @@
-// Package status fetches up/down checks from an external monitoring
+// Package health fetches up/down checks from an external monitoring
 // system. Every provider is a JSON endpoint walked with gjson paths; the
 // prometheus and gatus monitoring types are presets expanded in
 // internal/config, so this package only knows the generic form. Matching
 // checks to services is the registry's job.
-package status
+package health
 
 import (
 	"context"
@@ -70,35 +70,35 @@ func (p *Provider) Interval() time.Duration { return p.interval }
 func (p *Provider) Fetch(ctx context.Context) ([]Check, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.endpoint, nil)
 	if err != nil {
-		return nil, fmt.Errorf("status %s: build request: %w", p.name, err)
+		return nil, fmt.Errorf("health %s: build request: %w", p.name, err)
 	}
 	for k, v := range p.headers {
 		req.Header.Set(k, v)
 	}
 	resp, err := p.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("status %s: request: %w", p.name, meta.RedactURLError(err))
+		return nil, fmt.Errorf("health %s: request: %w", p.name, meta.RedactURLError(err))
 	}
 	defer func() {
 		_ = resp.Body.Close()
 	}()
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return nil, fmt.Errorf("status %s: request: status %d", p.name, resp.StatusCode)
+		return nil, fmt.Errorf("health %s: request: status %d", p.name, resp.StatusCode)
 	}
 	payload, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("status %s: read response: %w", p.name, err)
+		return nil, fmt.Errorf("health %s: read response: %w", p.name, err)
 	}
 	if len(payload) > maxResponseBytes {
 		return nil, fmt.Errorf(
-			"status %s: read response: response exceeds %d bytes",
+			"health %s: read response: response exceeds %d bytes",
 			p.name,
 			maxResponseBytes,
 		)
 	}
 	items, err := meta.JSONItems(payload, p.itemsPath, "")
 	if err != nil {
-		return nil, fmt.Errorf("status %s: map response: %w", p.name, err)
+		return nil, fmt.Errorf("health %s: map response: %w", p.name, err)
 	}
 	checks := make([]Check, 0, len(items))
 	for _, item := range items {

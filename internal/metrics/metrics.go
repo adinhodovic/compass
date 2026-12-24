@@ -80,45 +80,45 @@ var (
 		[]string{"source"},
 	)
 
-	StatusRefreshTotal = promauto.NewCounterVec(
+	HealthRefreshTotal = promauto.NewCounterVec(
 		prometheus.CounterOpts{
 			Namespace: "compass",
-			Subsystem: "status",
+			Subsystem: "health",
 			Name:      "refresh_total",
-			Help:      "Status provider fetches, partitioned by provider name and outcome (success|error).",
+			Help:      "Health provider fetches, partitioned by provider name and outcome (success|error).",
 		},
 		[]string{"provider", "outcome"},
 	)
 
-	StatusRefreshDuration = promauto.NewHistogramVec(
+	HealthRefreshDuration = promauto.NewHistogramVec(
 		prometheus.HistogramOpts{
 			Namespace: "compass",
-			Subsystem: "status",
+			Subsystem: "health",
 			Name:      "refresh_duration_seconds",
-			Help:      "Status provider fetch latency.",
+			Help:      "Health provider fetch latency.",
 			Buckets:   []float64{0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30},
 		},
 		[]string{"provider"},
 	)
 
-	StatusChecks = promauto.NewGaugeVec(
+	HealthChecks = promauto.NewGaugeVec(
 		prometheus.GaugeOpts{
 			Namespace: "compass",
-			Subsystem: "status",
+			Subsystem: "health",
 			Name:      "checks",
-			Help:      "Number of checks returned by each status provider on its most recent successful fetch.",
+			Help:      "Number of checks returned by each health provider on its most recent successful fetch.",
 		},
 		[]string{"provider"},
 	)
 
-	// StatusLastSuccessTimestamp mirrors SourceLastSuccessTimestamp for
-	// status providers, so stale status dots can be alerted on the same way.
-	StatusLastSuccessTimestamp = promauto.NewGaugeVec(
+	// HealthLastSuccessTimestamp mirrors SourceLastSuccessTimestamp for
+	// health providers, so stale health dots can be alerted on the same way.
+	HealthLastSuccessTimestamp = promauto.NewGaugeVec(
 		prometheus.GaugeOpts{
 			Namespace: "compass",
-			Subsystem: "status",
+			Subsystem: "health",
 			Name:      "last_success_timestamp_seconds",
-			Help:      "Unix timestamp (seconds) of the last successful fetch per status provider.",
+			Help:      "Unix timestamp (seconds) of the last successful fetch per health provider.",
 		},
 		[]string{"provider"},
 	)
@@ -147,18 +147,18 @@ func ObserveSourceRefresh(source string, count int, dur time.Duration, err error
 	}
 }
 
-// ObserveStatusRefresh records one status provider fetch, with the same
+// ObserveHealthRefresh records one health provider fetch, with the same
 // success/error semantics as ObserveSourceRefresh.
-func ObserveStatusRefresh(provider string, count int, dur time.Duration, err error) {
+func ObserveHealthRefresh(provider string, count int, dur time.Duration, err error) {
 	outcome := "success"
 	if err != nil {
 		outcome = "error"
 	}
-	StatusRefreshTotal.WithLabelValues(provider, outcome).Inc()
-	StatusRefreshDuration.WithLabelValues(provider).Observe(dur.Seconds())
+	HealthRefreshTotal.WithLabelValues(provider, outcome).Inc()
+	HealthRefreshDuration.WithLabelValues(provider).Observe(dur.Seconds())
 	if err == nil {
-		StatusChecks.WithLabelValues(provider).Set(float64(count))
-		StatusLastSuccessTimestamp.WithLabelValues(provider).SetToCurrentTime()
+		HealthChecks.WithLabelValues(provider).Set(float64(count))
+		HealthLastSuccessTimestamp.WithLabelValues(provider).SetToCurrentTime()
 	}
 }
 
