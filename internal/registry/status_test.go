@@ -35,7 +35,7 @@ func newStatusProvider(t *testing.T, name string, srv *statusServer) *status.Pro
 		Type:     config.MonitoringTypeJSON,
 		Name:     name,
 		Interval: "1h",
-		Status: &config.MonitoringStatusConfig{
+		Health: &config.MonitoringHealthConfig{
 			Endpoint: ts.URL,
 			Service:  "key",
 			Up:       "up",

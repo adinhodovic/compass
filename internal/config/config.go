@@ -455,7 +455,7 @@ const (
 )
 
 // MonitoringConfig is one entry under `monitoring:`, a connection to an
-// external monitoring system. Its status block turns the system's checks
+// external monitoring system. Its health block turns the system's checks
 // into service status dots.
 type MonitoringConfig struct {
 	Type string `yaml:"type"`
@@ -466,13 +466,13 @@ type MonitoringConfig struct {
 	Headers map[string]string `yaml:"headers"`
 	// Interval between fetches. Defaults to 30s.
 	Interval string                  `yaml:"interval"`
-	Status   *MonitoringStatusConfig `yaml:"status"`
+	Health   *MonitoringHealthConfig `yaml:"health"`
 }
 
-// MonitoringStatusConfig reads each check's service and up value with
+// MonitoringHealthConfig reads each check's service and up value with
 // gjson paths; the prometheus and gatus types fill in the endpoint and
 // paths, and any path set explicitly wins.
-type MonitoringStatusConfig struct {
+type MonitoringHealthConfig struct {
 	// Query is the PromQL instant query for type prometheus. Defaults to
 	// probe_success (blackbox exporter).
 	Query string `yaml:"query"`
@@ -584,7 +584,7 @@ func setMonitoringDefaults(m *MonitoringConfig) {
 		m.Interval = "30s"
 	}
 	m.URL = strings.TrimSpace(m.URL)
-	st := m.Status
+	st := m.Health
 	if st == nil {
 		return
 	}
@@ -743,14 +743,14 @@ func validateMonitoring(entries []MonitoringConfig) error {
 				m.Interval,
 			)
 		}
-		if m.Status == nil {
-			return fmt.Errorf("%s: status is required", field)
+		if m.Health == nil {
+			return fmt.Errorf("%s: health is required", field)
 		}
-		if strings.TrimSpace(m.Status.Service) == "" {
-			return fmt.Errorf("%s: status.service is required for type json", field)
+		if strings.TrimSpace(m.Health.Service) == "" {
+			return fmt.Errorf("%s: health.service is required for type json", field)
 		}
-		if strings.TrimSpace(m.Status.Up) == "" {
-			return fmt.Errorf("%s: status.up is required for type json", field)
+		if strings.TrimSpace(m.Health.Up) == "" {
+			return fmt.Errorf("%s: health.up is required for type json", field)
 		}
 	}
 	return nil

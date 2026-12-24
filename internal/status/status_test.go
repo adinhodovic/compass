@@ -38,7 +38,7 @@ func newProvider(t *testing.T, entry, body string, code int) (*Provider, *http.H
 	return New(cfg.Monitoring[0], srv.Client()), &got
 }
 
-const jsonEntry = "{url: URL, status: {service: host, up: ok}}"
+const jsonEntry = "{url: URL, health: {service: host, up: ok}}"
 
 func TestFetchMapsChecks(t *testing.T) {
 	tests := []struct {
@@ -49,7 +49,7 @@ func TestFetchMapsChecks(t *testing.T) {
 	}{
 		{
 			name:  "prometheus preset",
-			entry: "{type: prometheus, url: URL, status: {}}",
+			entry: "{type: prometheus, url: URL, health: {}}",
 			body: `{"status":"success","data":{"resultType":"vector","result":[
 				{"metric":{"instance":"https://grafana.home"},"value":[1730000000,"1"]},
 				{"metric":{"instance":"https://plex.home"},"value":[1730000000,"0"]},
@@ -62,7 +62,7 @@ func TestFetchMapsChecks(t *testing.T) {
 		},
 		{
 			name:  "gatus preset reads newest result",
-			entry: "{type: gatus, url: URL, status: {}}",
+			entry: "{type: gatus, url: URL, health: {}}",
 			body: `[
 				{"name":"grafana","results":[
 					{"hostname":"grafana.home","success":false},
@@ -74,7 +74,7 @@ func TestFetchMapsChecks(t *testing.T) {
 		},
 		{
 			name:  "json booleans, skipped items, unknown words are down",
-			entry: "{url: URL, status: {items: checks, service: host, up: ok}}",
+			entry: "{url: URL, health: {items: checks, service: host, up: ok}}",
 			body: `{"checks":[
 				{"host":"a.home","ok":true},
 				{"host":"b.home","ok":false},
@@ -90,7 +90,7 @@ func TestFetchMapsChecks(t *testing.T) {
 		},
 		{
 			name:  "json up values by convention",
-			entry: "{url: URL, status: {service: url, up: state}}",
+			entry: "{url: URL, health: {service: url, up: state}}",
 			body: `[
 				{"url":"https://a.home","state":"Healthy"},
 				{"url":"https://b.home","state":"degraded"},
@@ -122,7 +122,7 @@ func TestFetchMapsChecks(t *testing.T) {
 
 func TestFetchSendsHeaders(t *testing.T) {
 	p, got := newProvider(t,
-		"{url: URL, headers: {Authorization: Bearer t}, status: {service: host, up: ok}}",
+		"{url: URL, headers: {Authorization: Bearer t}, health: {service: host, up: ok}}",
 		`[]`, http.StatusOK)
 	if _, err := p.Fetch(context.Background()); err != nil {
 		t.Fatalf("Fetch: %v", err)

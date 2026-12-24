@@ -27,14 +27,14 @@ func TestSetMonitoringDefaultsExpandsPresets(t *testing.T) {
 			in: MonitoringConfig{
 				Type:   "prometheus",
 				URL:    "http://prom:9090/",
-				Status: &MonitoringStatusConfig{},
+				Health: &MonitoringHealthConfig{},
 			},
 			want: MonitoringConfig{
 				Type:     MonitoringTypePrometheus,
 				Name:     MonitoringTypePrometheus,
 				URL:      "http://prom:9090/",
 				Interval: "30s",
-				Status: &MonitoringStatusConfig{
+				Health: &MonitoringHealthConfig{
 					Query:    "probe_success",
 					Items:    "data.result",
 					Service:  "metric.instance",
@@ -49,7 +49,7 @@ func TestSetMonitoringDefaultsExpandsPresets(t *testing.T) {
 				Type: "Prometheus",
 				Name: "kuma",
 				URL:  "http://prom:9090",
-				Status: &MonitoringStatusConfig{
+				Health: &MonitoringHealthConfig{
 					Query:   `monitor_status{job="kuma"}`,
 					Service: "metric.monitor_url",
 				},
@@ -59,7 +59,7 @@ func TestSetMonitoringDefaultsExpandsPresets(t *testing.T) {
 				Name:     "kuma",
 				URL:      "http://prom:9090",
 				Interval: "30s",
-				Status: &MonitoringStatusConfig{
+				Health: &MonitoringHealthConfig{
 					Query:    `monitor_status{job="kuma"}`,
 					Items:    "data.result",
 					Service:  "metric.monitor_url",
@@ -74,14 +74,14 @@ func TestSetMonitoringDefaultsExpandsPresets(t *testing.T) {
 				Type:     "gatus",
 				URL:      "http://gatus:8080",
 				Interval: "1m",
-				Status:   &MonitoringStatusConfig{},
+				Health:   &MonitoringHealthConfig{},
 			},
 			want: MonitoringConfig{
 				Type:     MonitoringTypeGatus,
 				Name:     MonitoringTypeGatus,
 				URL:      "http://gatus:8080",
 				Interval: "1m",
-				Status: &MonitoringStatusConfig{
+				Health: &MonitoringHealthConfig{
 					Service:  "results.@reverse.0.hostname",
 					Up:       "results.@reverse.0.success",
 					Endpoint: "http://gatus:8080/api/v1/endpoints/statuses",
@@ -92,14 +92,14 @@ func TestSetMonitoringDefaultsExpandsPresets(t *testing.T) {
 			name: "json fetches url as-is",
 			in: MonitoringConfig{
 				URL:    "http://health/checks",
-				Status: &MonitoringStatusConfig{Service: "host", Up: "ok"},
+				Health: &MonitoringHealthConfig{Service: "host", Up: "ok"},
 			},
 			want: MonitoringConfig{
 				Type:     MonitoringTypeJSON,
 				Name:     MonitoringTypeJSON,
 				URL:      "http://health/checks",
 				Interval: "30s",
-				Status: &MonitoringStatusConfig{
+				Health: &MonitoringHealthConfig{
 					Service:  "host",
 					Up:       "ok",
 					Endpoint: "http://health/checks",
@@ -107,7 +107,7 @@ func TestSetMonitoringDefaultsExpandsPresets(t *testing.T) {
 			},
 		},
 		{
-			name: "no status block",
+			name: "no health block",
 			in:   MonitoringConfig{Type: "prometheus", URL: "http://prom:9090"},
 			want: MonitoringConfig{
 				Type:     MonitoringTypePrometheus,
@@ -136,56 +136,56 @@ func TestLoadValidatesMonitoring(t *testing.T) {
 	}{
 		{
 			name:  "valid prometheus",
-			entry: `{type: prometheus, url: "http://prom:9090", status: {}}`,
+			entry: `{type: prometheus, url: "http://prom:9090", health: {}}`,
 		},
 		{
 			name:    "unknown type",
-			entry:   `{type: nagios, url: "http://nagios", status: {}}`,
+			entry:   `{type: nagios, url: "http://nagios", health: {}}`,
 			wantErr: "type must be json, prometheus, or gatus",
 		},
 		{
 			name:    "url required",
-			entry:   `{type: gatus, status: {}}`,
+			entry:   `{type: gatus, health: {}}`,
 			wantErr: "url must be an http(s) URL",
 		},
 		{
 			name:    "url must be http",
-			entry:   `{url: "ftp://health", status: {service: host, up: ok}}`,
+			entry:   `{url: "ftp://health", health: {service: host, up: ok}}`,
 			wantErr: "url must be an http(s) URL",
 		},
 		{
 			name: "duplicate names",
-			entry: `{type: prometheus, url: "http://prom-a:9090", status: {}},
-  {type: prometheus, url: "http://prom-b:9090", status: {}}`,
+			entry: `{type: prometheus, url: "http://prom-a:9090", health: {}},
+  {type: prometheus, url: "http://prom-b:9090", health: {}}`,
 			wantErr: `duplicate monitoring name "prometheus"`,
 		},
 		{
 			name:    "bad interval",
-			entry:   `{type: prometheus, url: "http://prom:9090", interval: soon, status: {}}`,
+			entry:   `{type: prometheus, url: "http://prom:9090", interval: soon, health: {}}`,
 			wantErr: "interval must be a positive duration",
 		},
 		{
 			name:    "zero interval",
-			entry:   `{type: prometheus, url: "http://prom:9090", interval: 0s, status: {}}`,
+			entry:   `{type: prometheus, url: "http://prom:9090", interval: 0s, health: {}}`,
 			wantErr: "interval must be a positive duration",
 		},
 		{
 			name:    "json needs service",
-			entry:   `{url: "http://health", status: {up: ok}}`,
-			wantErr: "status.service is required for type json",
+			entry:   `{url: "http://health", health: {up: ok}}`,
+			wantErr: "health.service is required for type json",
 		},
 		{
 			name:    "json needs up",
-			entry:   `{url: "http://health", status: {service: host}}`,
-			wantErr: "status.up is required for type json",
+			entry:   `{url: "http://health", health: {service: host}}`,
+			wantErr: "health.up is required for type json",
 		},
 		{
-			name:    "status block required",
+			name:    "health block required",
 			entry:   `{type: prometheus, url: "http://prom:9090"}`,
-			wantErr: "monitoring[0]: status is required",
+			wantErr: "monitoring[0]: health is required",
 		},
 		{
-			name:    "status paths belong in the status block",
+			name:    "health paths belong in the health block",
 			entry:   `{type: prometheus, url: "http://prom:9090", query: up}`,
 			wantErr: "field query not found",
 		},

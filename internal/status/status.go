@@ -40,7 +40,7 @@ type Provider struct {
 }
 
 // New builds a provider from a validated, defaulted monitoring entry with
-// a status block.
+// a health block.
 func New(cfg config.MonitoringConfig, client *http.Client) *Provider {
 	if client == nil {
 		client = http.DefaultClient
@@ -50,12 +50,12 @@ func New(cfg config.MonitoringConfig, client *http.Client) *Provider {
 	return &Provider{
 		name:        cfg.Name,
 		typ:         cfg.Type,
-		endpoint:    cfg.Status.Endpoint,
+		endpoint:    cfg.Health.Endpoint,
 		headers:     cfg.Headers,
 		interval:    interval,
-		itemsPath:   cfg.Status.Items,
-		servicePath: cfg.Status.Service,
-		upPath:      cfg.Status.Up,
+		itemsPath:   cfg.Health.Items,
+		servicePath: cfg.Health.Service,
+		upPath:      cfg.Health.Up,
 		client:      client,
 	}
 }

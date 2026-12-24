@@ -43,7 +43,7 @@ monitoring:
   - type: prometheus
     url: http://localhost:9090
     interval: 15s
-    status: {}
+    health: {}
 
 services:
   sources:

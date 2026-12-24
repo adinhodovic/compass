@@ -12,7 +12,7 @@ monitoring:
     name: e2e
     url: http://127.0.0.1:18081/
     interval: 1s
-    status:
+    health:
       service: host
       up: up
 

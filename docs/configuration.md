@@ -52,7 +52,7 @@ services:
 monitoring:                  # optional; up/down dots from your monitoring
   - type: prometheus
     url: http://prometheus:9090
-    status: {}
+    health: {}
 ```
 
 Everything that contributes to the rendered service list lives under
@@ -360,7 +360,7 @@ recipes.
 ## Monitoring
 
 `monitoring:` connects Compass to monitoring you already run. Each entry's
-`status` block reads up/down checks and shows them as a dot on each
+`health` block reads up/down checks and shows them as a dot on each
 service, a summary in the dashboard header, and a **Status** filter
 (`?status=down`). Compass never probes services itself; services without a
 matching check show no dot.
@@ -370,18 +370,18 @@ monitoring:
   # Blackbox exporter: probe_success{instance="https://grafana.home"}.
   - type: prometheus
     url: http://prometheus:9090
-    status: {}
+    health: {}
 
   # Gatus: the newest result of each endpoint.
   - type: gatus
     url: http://gatus:8080
-    status: {}
+    health: {}
 
   # Uptime Kuma, scraped by Prometheus.
   - type: prometheus
     name: uptime-kuma
     url: http://prometheus:9090
-    status:
+    health:
       query: monitor_status
       service: metric.monitor_url
 
@@ -390,7 +390,7 @@ monitoring:
     url: https://health.internal/api/checks
     headers:
       Authorization: Bearer ${HEALTH_TOKEN}
-    status:
+    health:
       items: checks
       service: url
       up: state
@@ -403,9 +403,9 @@ monitoring:
 | `name`     | Shown in tooltips and `/debug`. Defaults to `type`; must be unique. |
 | `interval` | Time between fetches. Default `30s`. |
 | `headers`  | Request headers. Redirects are followed only on the same host, so these never reach another server. |
-| `status`   | Required. Turns checks into status dots; `{}` uses the preset defaults. |
+| `health`   | Required. Turns checks into status dots; `{}` uses the preset defaults. |
 
-`status` fields:
+`health` fields:
 
 | Field     | Notes |
 | --------- | ----- |
