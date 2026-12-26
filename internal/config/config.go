@@ -789,7 +789,7 @@ func validateMonitoring(entries []MonitoringConfig) error {
 			}
 		}
 		if m.Health == nil {
-			return fmt.Errorf("%s: health is required", field)
+			return fmt.Errorf("%s: health or metrics is required", field)
 		}
 		if strings.TrimSpace(m.Health.Service) == "" {
 			return fmt.Errorf("%s: health.service is required for type json", field)

@@ -27,7 +27,6 @@ func (s staticProvider) DroppedServices() []registry.DroppedService {
 }
 func (s staticProvider) DiscoveryExplanations() []registry.ServiceExplanation { return nil }
 func (s staticProvider) MetricErrors() []string                               { return nil }
-func (p debugProvider) MetricErrors() []string                                { return nil }
 func (s staticProvider) HealthProviders() []registry.HealthProviderState      { return nil }
 
 type debugProvider struct {
@@ -36,6 +35,7 @@ type debugProvider struct {
 	dropped      []registry.DroppedService
 	explanations []registry.ServiceExplanation
 	providers    []registry.HealthProviderState
+	metricErrors []string
 }
 
 func (p debugProvider) Services() []compass.Service                { return p.services }
@@ -45,6 +45,8 @@ func (p debugProvider) DroppedServices() []registry.DroppedService { return p.dr
 func (p debugProvider) DiscoveryExplanations() []registry.ServiceExplanation { return p.explanations }
 
 func (p debugProvider) HealthProviders() []registry.HealthProviderState { return p.providers }
+
+func (p debugProvider) MetricErrors() []string { return p.metricErrors }
 
 func TestServerRendersHomeAndDetail(t *testing.T) {
 	provider := staticProvider{{

@@ -182,7 +182,7 @@ func TestLoadValidatesMonitoring(t *testing.T) {
 		{
 			name:    "health block required",
 			entry:   `{type: prometheus, url: "http://prom:9090"}`,
-			wantErr: "monitoring[0]: health is required",
+			wantErr: "monitoring[0]: health or metrics is required",
 		},
 		{
 			name:    "health paths belong in the health block",

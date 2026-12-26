@@ -115,7 +115,7 @@
       {{end}}
       {{with .Service.Metrics}}
       <dl class="grid grid-cols-2 gap-2 text-sm">
-        {{range .}}<div class="min-w-0 break-words"><dt class="text-base-content/60">{{.Label}}</dt><dd class="font-semibold">{{.Value}}</dd></div>{{end}}
+        {{range .}}<div class="min-w-0 break-words"><dt class="text-base-content/60">{{.Title}}</dt><dd class="font-semibold">{{.Value}}</dd></div>{{end}}
       </dl>
       {{end}}
     </div>

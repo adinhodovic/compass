@@ -80,11 +80,15 @@ var (
 		[]string{"source"},
 	)
 
-	CardQueryDuration = promauto.NewHistogramVec(
+	MetricQueryDuration = promauto.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Namespace: "compass", Subsystem: "card", Name: "query_duration_seconds",
-			Help: "Prometheus instant query latency by monitoring entry and outcome.",
-		}, []string{"provider", "outcome"},
+			Namespace: "compass",
+			Subsystem: "metrics",
+			Name:      "query_duration_seconds",
+			Help:      "Prometheus instant query latency for card metrics, by monitoring entry and outcome.",
+			Buckets:   []float64{0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30},
+		},
+		[]string{"provider", "outcome"},
 	)
 
 	HealthRefreshTotal = promauto.NewCounterVec(

@@ -29,14 +29,11 @@
     </div>
   </div>
 
-  {{range .MetricErrors}}
-  <div role="alert" class="alert alert-warning break-words">{{.}}</div>
-  {{end}}
-  {{if .HealthProviders}}
+  {{if or .HealthProviders .MetricErrors}}
   <section class="card bg-base-100 shadow-sm border border-base-300">
     <div class="card-body p-4 sm:p-6">
       <h2 class="card-title">Monitoring</h2>
-      <p class="text-xs text-base-content/60">Health checks from external monitoring, matched to services. Services without a match show no dot.</p>
+      <p class="text-xs text-base-content/60">Health checks and card metrics from external monitoring, matched to services. Services without a match show no dot.</p>
       <div class="mt-2 grid gap-2">
         {{range .HealthProviders}}
         <article class="rounded-box border border-base-300 bg-base-200/40 p-3">
@@ -54,6 +51,17 @@
             <pre class="font-mono text-xs whitespace-pre-wrap break-words">{{.Error}}</pre>
           </div>
           {{end}}
+        </article>
+        {{end}}
+        {{if .MetricErrors}}
+        <article class="rounded-box border border-base-300 bg-base-200/40 p-3">
+          <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+            <span class="inline-flex items-center gap-1.5 text-sm font-medium text-warning"><span class="status status-warning" aria-hidden="true"></span>{{len .MetricErrors}} failing</span>
+            <h3 class="font-semibold">Metrics</h3>
+          </div>
+          <div role="alert" class="alert alert-warning alert-soft mt-2">
+            <ul class="grid gap-1 font-mono text-xs break-words">{{range .MetricErrors}}<li>{{.}}</li>{{end}}</ul>
+          </div>
         </article>
         {{end}}
       </div>

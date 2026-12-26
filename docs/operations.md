@@ -22,8 +22,10 @@ any) matched it. Dropped services
 show the validation or filter reason that removed them.
 
 When [monitoring](configuration.md#monitoring) is configured, a
-**Monitoring** card lists each entry with its last fetch, the number of
-checks it returned, how many services it matched, and its last error.
+**Monitoring** card lists each health entry with its last fetch, the number of
+checks it returned, how many services it matched, and its last error. Failing
+card metric queries and metric keys that match no service are listed there
+too.
 
 The navbar bug icon shows a small red dot whenever any source's last
 load reported an error, so you don't have to keep `/debug` open to know
@@ -90,6 +92,7 @@ scrapers don't need credentials.
 | `compass_health_refresh_duration_seconds`        | histogram | `provider`                            |
 | `compass_health_checks`                          | gauge     | `provider`                            |
 | `compass_health_last_success_timestamp_seconds`  | gauge     | `provider`                            |
+| `compass_metrics_query_duration_seconds`         | histogram | `provider`, `outcome` (success\|error) |
 
 The `source` label uses Compass's canonical `<type>/<name>` source identity,
 for example `kubernetes/cluster`.
