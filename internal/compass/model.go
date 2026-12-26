@@ -17,7 +17,7 @@ const (
 )
 
 type MetricValue struct {
-	Label string `json:"label" yaml:"label"`
+	Title string `json:"title" yaml:"title"`
 	Value string `json:"value" yaml:"value"`
 }
 

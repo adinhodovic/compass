@@ -111,7 +111,7 @@ func TestServerHidesHealthUIWithoutHealth(t *testing.T) {
 func TestServiceMetricsCardLimit(t *testing.T) {
 	svc := compass.Service{ID: "app", Name: "App", URL: "https://app.home", Source: "manual"}
 	for _, title := range []string{"First", "Second", "Third", "FourthMetric", "FifthMetric"} {
-		svc.Metrics = append(svc.Metrics, compass.MetricValue{Label: title, Value: "42"})
+		svc.Metrics = append(svc.Metrics, compass.MetricValue{Title: title, Value: "42"})
 	}
 	handler := New(
 		config.Config{},
@@ -123,5 +123,17 @@ func TestServiceMetricsCardLimit(t *testing.T) {
 	if !strings.Contains(home, "FourthMetric") || strings.Contains(home, "FifthMetric") ||
 		!strings.Contains(detail, "FifthMetric") {
 		t.Fatal("expected four metrics on home and all five on detail")
+	}
+}
+
+func TestDebugListsMetricErrorsInMonitoringCard(t *testing.T) {
+	handler := New(config.Config{}, debugProvider{
+		metricErrors: []string{`Metrics prom: "missing" matches no service`},
+	}, discardLogger())
+	debug := renderPath(t, handler, "/debug")
+	monitoring := strings.Index(debug, `>Monitoring</h2>`)
+	failure := strings.Index(debug, `matches no service`)
+	if monitoring < 0 || failure < monitoring || !strings.Contains(debug, `1 failing`) {
+		t.Fatal("expected metric errors inside the Monitoring card")
 	}
 }

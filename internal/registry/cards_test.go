@@ -1,8 +1,10 @@
 package registry
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -68,7 +70,7 @@ func TestCardOverrides(t *testing.T) {
 		t.Fatal(r.MetricErrors())
 	}
 	services := r.Services()
-	want := []compass.MetricValue{{Label: "Count", Value: "0"}, {Label: "Version", Value: "v2"}}
+	want := []compass.MetricValue{{Title: "Count", Value: "0"}, {Title: "Version", Value: "v2"}}
 	if !slices.Equal(services[0].Metrics, want) || len(services[1].Metrics) != 0 {
 		t.Fatalf("unexpected metrics: %+v", services)
 	}
@@ -135,7 +137,7 @@ func TestMetricRecovery(t *testing.T) {
 	got := r.Services()
 	if len(got[0].Metrics) != 2 || got[0].Metrics[0].Value != "1" ||
 		got[0].Metrics[1].Value != "2" ||
-		got[1].Metrics[0].Label != "Sub" {
+		got[1].Metrics[0].Title != "Sub" {
 		t.Fatalf("unexpected values: %+v", got)
 	}
 	errs := strings.Join(r.MetricErrors(), " ")
@@ -176,5 +178,37 @@ func TestMetricStartup(t *testing.T) {
 	case <-requested:
 	case <-time.After(3 * time.Second):
 		t.Fatal("Watch did not start initial refresh")
+	}
+}
+
+func TestMetricFailuresLogOnce(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	var logs bytes.Buffer
+	cfg := config.MonitoringConfig{
+		Name:     "prom",
+		URL:      server.URL,
+		Interval: "1m",
+		Metrics: map[string][]config.MetricField{
+			"app":     {{Title: "Count", Query: "up"}},
+			"missing": {{Title: "Count", Query: "up"}},
+		},
+	}
+	r := NewFromEntries(nil, slog.New(slog.NewTextHandler(&logs, nil)), nil,
+		WithPrometheusMetrics(cfg, server.Client()))
+	r.services.Store(&[]compass.Service{{Name: "app"}})
+	r.refreshCards(t.Context(), r.cards[0])
+	r.refreshCards(t.Context(), r.cards[0])
+	if got := strings.Count(logs.String(), "level=WARN"); got != 2 {
+		t.Fatalf(
+			"expected one warning per failure across refreshes, got %d:\n%s",
+			got,
+			logs.String(),
+		)
+	}
+	if len(r.MetricErrors()) != 2 {
+		t.Fatalf("expected both failures on /debug, got %v", r.MetricErrors())
 	}
 }

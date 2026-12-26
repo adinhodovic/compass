@@ -96,7 +96,7 @@ func (r *Registry) applyMetrics(services []compass.Service) {
 				if v != "" {
 					services[i].Metrics = append(
 						services[i].Metrics,
-						compass.MetricValue{Label: c.cfg.Metrics[key][j].Title, Value: v},
+						compass.MetricValue{Title: c.cfg.Metrics[key][j].Title, Value: v},
 					)
 				}
 			}
@@ -131,11 +131,7 @@ func (r *Registry) refreshCards(ctx context.Context, c *cardMetrics) {
 	warn := func(msg string) {
 		mu.Lock()
 		defer mu.Unlock()
-		msg = "Metrics " + c.cfg.Name + ": " + msg
-		next.failures = append(next.failures, msg)
-		if r.logger != nil {
-			r.logger.WarnContext(ctx, msg)
-		}
+		next.failures = append(next.failures, "Metrics "+c.cfg.Name+": "+msg)
 	}
 	for key, fields := range c.cfg.Metrics {
 		if !matched[key] {
@@ -165,7 +161,7 @@ func (r *Registry) refreshCards(ctx context.Context, c *cardMetrics) {
 				if err != nil {
 					outcome = "error"
 				}
-				metrics.CardQueryDuration.WithLabelValues(c.cfg.Name, outcome).
+				metrics.MetricQueryDuration.WithLabelValues(c.cfg.Name, outcome).
 					Observe(time.Since(start).Seconds())
 				if err != nil {
 					warn(fmt.Sprintf("%s / %s: %v", key, field.Title, err))
@@ -178,7 +174,21 @@ func (r *Registry) refreshCards(ctx context.Context, c *cardMetrics) {
 	wg.Wait()
 	if ctx.Err() == nil {
 		slices.Sort(next.failures)
+		r.logNewMetricFailures(ctx, prev, next)
 		c.snapshot.Store(next)
+	}
+}
+
+// logNewMetricFailures warns once when a failure first appears, so an
+// unmatched key or a down query doesn't log on every refresh.
+func (r *Registry) logNewMetricFailures(ctx context.Context, prev, next *metricSnapshot) {
+	if r.logger == nil {
+		return
+	}
+	for _, msg := range next.failures {
+		if prev == nil || !slices.Contains(prev.failures, msg) {
+			r.logger.WarnContext(ctx, msg)
+		}
 	}
 }
 
