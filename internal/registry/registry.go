@@ -39,6 +39,7 @@ type Registry struct {
 	logger          *slog.Logger
 	filters         Filters
 	loadTimeout     time.Duration
+	cards           []*cardMetrics
 	healthProviders []*healthState
 
 	services     atomic.Pointer[[]compass.Service]
@@ -134,6 +135,9 @@ func (r *Registry) Load(ctx context.Context) ([]compass.Service, error) {
 // interval == 0 are skipped. Returns immediately; goroutines exit when ctx
 // is cancelled.
 func (r *Registry) Watch(ctx context.Context) {
+	for _, c := range r.cards {
+		go r.watchCards(ctx, c)
+	}
 	for _, e := range r.entries {
 		if e.interval <= 0 {
 			continue
@@ -217,6 +221,7 @@ func (r *Registry) Services() []compass.Service {
 	if p := r.services.Load(); p != nil {
 		services := compass.CloneServices(*p)
 		r.applyHealth(services)
+		r.applyMetrics(services)
 		return services
 	}
 	return nil

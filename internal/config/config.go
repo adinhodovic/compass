@@ -465,8 +465,17 @@ type MonitoringConfig struct {
 	URL     string            `yaml:"url"`
 	Headers map[string]string `yaml:"headers"`
 	// Interval between fetches. Defaults to 30s.
-	Interval string                  `yaml:"interval"`
-	Health   *MonitoringHealthConfig `yaml:"health"`
+	Interval string                   `yaml:"interval"`
+	Metrics  map[string][]MetricField `yaml:"metrics"`
+	Health   *MonitoringHealthConfig  `yaml:"health"`
+}
+
+// MetricField selects one display value from a Prometheus instant query.
+type MetricField struct {
+	Title  string `yaml:"title"`
+	Query  string `yaml:"query"`
+	Label  string `yaml:"label"`
+	Format string `yaml:"format"`
 }
 
 // MonitoringHealthConfig reads each check's service and up value with
@@ -742,6 +751,42 @@ func validateMonitoring(entries []MonitoringConfig) error {
 				field,
 				m.Interval,
 			)
+		}
+		if len(m.Metrics) > 0 {
+			if m.Type != MonitoringTypePrometheus {
+				return fmt.Errorf("%s: metrics require type prometheus", field)
+			}
+			for key, fields := range m.Metrics {
+				if strings.TrimSpace(key) == "" || len(fields) == 0 {
+					return fmt.Errorf("%s: metrics require a service key and fields", field)
+				}
+				for i, f := range fields {
+					if strings.TrimSpace(f.Title) == "" || strings.TrimSpace(f.Query) == "" {
+						return fmt.Errorf(
+							"%s.metrics[%q][%d]: title and query are required",
+							field,
+							key,
+							i,
+						)
+					}
+					switch f.Format {
+					case "", "number", "percent", "bytes", "duration":
+					default:
+						return fmt.Errorf("%s.metrics[%q][%d]: invalid format", field, key, i)
+					}
+					if f.Label != "" && f.Format != "" {
+						return fmt.Errorf(
+							"%s.metrics[%q][%d]: choose label or format",
+							field,
+							key,
+							i,
+						)
+					}
+				}
+			}
+			if m.Health == nil {
+				continue
+			}
 		}
 		if m.Health == nil {
 			return fmt.Errorf("%s: health is required", field)

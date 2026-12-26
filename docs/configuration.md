@@ -403,7 +403,7 @@ monitoring:
 | `name`     | Shown in tooltips and `/debug`. Defaults to `type`; must be unique. |
 | `interval` | Time between fetches. Default `30s`. |
 | `headers`  | Request headers. Redirects are followed only on the same host, so these never reach another server. |
-| `health`   | Required. Turns checks into health dots; `{}` uses the preset defaults. |
+| `health`   | Optional with Prometheus metrics. Turns checks into health dots; `{}` uses the preset defaults. |
 
 `health` fields:
 
@@ -425,6 +425,43 @@ and otherwise its host. The first matching entry in `monitoring:` wins, and a se
 with several checks shows down if any is down. `/debug` shows what each
 service matched, and keeps a provider's last good result when a fetch
 fails.
+
+### Prometheus metrics on service cards
+
+Use PromQL to show values Prometheus already collects for a static or
+discovered service. Use the Prometheus base URL. The optional `health`
+block shares the connection, headers and interval with `metrics`.
+
+```yaml
+monitoring:
+  - type: prometheus
+    url: http://prometheus:9090
+    headers:
+      Authorization: Bearer ${PROM_TOKEN}
+    health: {}
+    metrics:
+      grafana:
+        - title: Version
+          query: grafana_build_info
+          label: version
+        - title: Availability (1h)
+          query: avg_over_time(probe_success{instance="https://grafana.home.lan"}[1h])
+          format: percent
+      server.home.lan:
+        - title: Disk free
+          query: node_filesystem_avail_bytes{instance="server:9100",mountpoint="/"}
+          format: bytes
+```
+
+Keys match by URL, host or service name as described above. Each instant
+query must return a scalar or a single sample. Use `label` to display a
+sample label or `format` to display a number (default), `percent` (ratio),
+`bytes` or `duration` (seconds). The dashboard shows the first four
+available values in configuration order. Connection on the service
+detail page shows all values.
+
+Queries run in the background on the server. A failed query keeps its
+last good value. Check the logs or `/debug` for errors and unmatched keys.
 
 ## CLI flags and environment
 

@@ -206,3 +206,21 @@ func TestLoadValidatesMonitoring(t *testing.T) {
 		})
 	}
 }
+
+func TestMonitoringMetrics(t *testing.T) {
+	m := MonitoringConfig{
+		Type:    "prometheus",
+		URL:     "http://prometheus:9090",
+		Metrics: map[string][]MetricField{"app": {{Title: "Count", Query: "up"}}},
+	}
+	setMonitoringDefaults(&m)
+	if err := validateMonitoring([]MonitoringConfig{m}); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []MetricField{{Title: "Count"}, {Query: "up"}, {Title: "Count", Query: "up", Format: "bogus"}, {Title: "Count", Query: "up", Label: "job", Format: "bytes"}} {
+		m.Metrics["app"][0] = f
+		if validateMonitoring([]MonitoringConfig{m}) == nil {
+			t.Fatalf("accepted invalid field %+v", f)
+		}
+	}
+}

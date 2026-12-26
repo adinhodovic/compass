@@ -26,6 +26,8 @@ func (s staticProvider) DroppedServices() []registry.DroppedService {
 	return nil
 }
 func (s staticProvider) DiscoveryExplanations() []registry.ServiceExplanation { return nil }
+func (s staticProvider) MetricErrors() []string                               { return nil }
+func (p debugProvider) MetricErrors() []string                                { return nil }
 func (s staticProvider) HealthProviders() []registry.HealthProviderState      { return nil }
 
 type debugProvider struct {

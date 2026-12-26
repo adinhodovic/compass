@@ -131,7 +131,12 @@ func runCompass(cmd *cobra.Command, args []string) error {
 
 	opts := registryOptionsFromConfig(cfg)
 	for _, m := range cfg.Monitoring {
-		opts = append(opts, registry.WithHealthProviders(health.New(m, httpClient)))
+		if m.Health != nil {
+			opts = append(opts, registry.WithHealthProviders(health.New(m, httpClient)))
+		}
+		if len(m.Metrics) > 0 {
+			opts = append(opts, registry.WithPrometheusMetrics(m, httpClient))
+		}
 	}
 	reg := registry.NewFromEntries(entries, logger, catalogDB, opts...)
 	defer func() {

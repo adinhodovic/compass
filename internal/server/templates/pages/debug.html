@@ -29,6 +29,9 @@
     </div>
   </div>
 
+  {{range .MetricErrors}}
+  <div role="alert" class="alert alert-warning break-words">{{.}}</div>
+  {{end}}
   {{if .HealthProviders}}
   <section class="card bg-base-100 shadow-sm border border-base-300">
     <div class="card-body p-4 sm:p-6">

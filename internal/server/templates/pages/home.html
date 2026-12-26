@@ -304,6 +304,11 @@
             </div>
           </div>
           {{if .Description}}<p class="line-clamp-3 text-sm text-base-content/80">{{.Description}}</p>{{else}}<p class="text-sm italic text-base-content/50">No description provided.</p>{{end}}
+          {{if .Metrics}}
+          <dl class="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg bg-base-200/60 p-2 text-xs">
+            {{range $i, $metric := .Metrics}}{{if ge $i 4}}{{break}}{{end}}<div class="min-w-0"><dt class="truncate text-base-content/60">{{.Label}}</dt><dd class="truncate font-semibold" title="{{.Value}}">{{.Value}}</dd></div>{{end}}
+          </dl>
+          {{end}}
           {{if .Tags}}
           <div class="flex flex-wrap gap-1.5">
             {{range $index, $tag := .Tags}}

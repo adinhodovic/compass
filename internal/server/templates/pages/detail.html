@@ -113,6 +113,11 @@
         <span class="status {{if .Up}}status-success{{else}}status-error{{end}}" aria-hidden="true"></span>{{template "health-label" .}}
       </p>
       {{end}}
+      {{with .Service.Metrics}}
+      <dl class="grid grid-cols-2 gap-2 text-sm">
+        {{range .}}<div class="min-w-0 break-words"><dt class="text-base-content/60">{{.Label}}</dt><dd class="font-semibold">{{.Value}}</dd></div>{{end}}
+      </dl>
+      {{end}}
     </div>
   </section>
 

@@ -43,6 +43,7 @@ type ServiceProvider interface {
 	SourceStatuses() []registry.SourceStatus
 	DroppedServices() []registry.DroppedService
 	DiscoveryExplanations() []registry.ServiceExplanation
+	MetricErrors() []string
 	HealthProviders() []registry.HealthProviderState
 }
 
@@ -157,6 +158,7 @@ type debugData struct {
 	AccessGroups    map[string][]string // keyed by source ID
 	Dropped         []registry.DroppedService
 	DroppedGroups   map[string][]registry.DroppedService
+	MetricErrors    []string
 	HealthProviders []registry.HealthProviderState
 }
 
@@ -647,6 +649,7 @@ func (s Server) debug(w http.ResponseWriter, r *http.Request) {
 		AccessGroups:    accessGroups,
 		Dropped:         dropped,
 		DroppedGroups:   groupDroppedServices(dropped),
+		MetricErrors:    s.provider.MetricErrors(),
 		HealthProviders: s.provider.HealthProviders(),
 	})
 }

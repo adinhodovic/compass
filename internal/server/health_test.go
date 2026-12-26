@@ -107,3 +107,21 @@ func TestServerHidesHealthUIWithoutHealth(t *testing.T) {
 		t.Fatal("expected no monitoring section without providers")
 	}
 }
+
+func TestServiceMetricsCardLimit(t *testing.T) {
+	svc := compass.Service{ID: "app", Name: "App", URL: "https://app.home", Source: "manual"}
+	for _, title := range []string{"First", "Second", "Third", "FourthMetric", "FifthMetric"} {
+		svc.Metrics = append(svc.Metrics, compass.MetricValue{Label: title, Value: "42"})
+	}
+	handler := New(
+		config.Config{},
+		debugProvider{services: []compass.Service{svc}},
+		discardLogger(),
+	)
+	home := renderPath(t, handler, "/services")
+	detail := renderPath(t, handler, "/services/app")
+	if !strings.Contains(home, "FourthMetric") || strings.Contains(home, "FifthMetric") ||
+		!strings.Contains(detail, "FifthMetric") {
+		t.Fatal("expected four metrics on home and all five on detail")
+	}
+}
