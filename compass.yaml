@@ -101,13 +101,22 @@ ui:
 # ──────────────────────────────────────────────────────────────────
 # Monitoring — monitoring you already run. `health` turns its checks into
 # up/down dots, matched to services by URL, host, or name; unmatched
-# services show no dot.
+# services show no dot. `metrics` (prometheus only) shows PromQL values
+# on the cards of the services you list.
 # ──────────────────────────────────────────────────────────────────
 
 # monitoring:
 #   - type: prometheus                  # blackbox: probe_success{instance=...}
 #     url: http://prometheus:9090
 #     health: {}                        # query: probe_success by default
+#     metrics:                          # optional values on service cards
+#       grafana:                        # service name, host, or URL
+#         - title: Version
+#           query: grafana_build_info   # must return one sample
+#           label: version              # show a sample label...
+#         - title: Availability (1h)
+#           query: avg_over_time(probe_success{instance="https://grafana.home.lan"}[1h])
+#           format: percent             # ...or a number, percent, bytes, duration
 #   - type: gatus
 #     url: http://gatus:8080
 #     health: {}
