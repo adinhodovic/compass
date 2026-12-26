@@ -38,12 +38,39 @@ pages:
 home:
   page: home
 
-# Exercises status providers against the dev Prometheus + blackbox.
+# Exercises health dots and card metrics against the dev Prometheus +
+# blackbox. Keys show each way of matching: name, host, and host:port to
+# tell the two Duplicate Demo services apart.
 monitoring:
   - type: prometheus
     url: http://localhost:9090
     interval: 15s
     health: {}
+    metrics:
+      grafana:
+        - title: Version
+          query: grafana_build_info
+          label: version
+        - title: Availability (1h)
+          query: avg_over_time(probe_success{instance="http://localhost:3000"}[1h])
+          format: percent
+        - title: Response time
+          query: probe_duration_seconds{instance="http://localhost:3000"}
+          format: duration
+      internal wiki:
+        - title: Response time
+          query: probe_duration_seconds{instance="http://localhost:8081"}
+          format: duration
+      localhost:8082:
+        - title: HTTP status
+          query: probe_http_status_code{instance="http://localhost:8082/admin"}
+        - title: Availability (1h)
+          query: avg_over_time(probe_success{instance="http://localhost:8082/admin"}[1h])
+          format: percent
+      localhost:8084:
+        - title: Response time
+          query: probe_duration_seconds{instance="http://localhost:8084"}
+          format: duration
 
 services:
   sources:

@@ -1,6 +1,7 @@
-# Dev Prometheus for compass's status providers. Blackbox probes the
+# Dev Prometheus for compass's monitoring entry. Blackbox probes the
 # static services' URLs, so `type: prometheus` with the default
-# probe_success query matches them by host:port.
+# probe_success query matches them by host:port. Grafana is scraped
+# directly so card metrics have an app metric to show.
 global:
   scrape_interval: 15s
 
@@ -24,3 +25,7 @@ scrape_configs:
         target_label: instance
       - target_label: __address__
         replacement: localhost:9115
+
+  - job_name: grafana
+    static_configs:
+      - targets: [localhost:3000]
